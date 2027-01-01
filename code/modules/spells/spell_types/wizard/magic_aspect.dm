@@ -100,6 +100,39 @@
 	if(choice_spell && !target.has_spell(choice_spell, specific = TRUE))
 		grant_choice_spell(target, choice_spell)
 
+GLOBAL_LIST_INIT(npc_skipped_spells, list(
+	/datum/action/cooldown/spell/arcyne_forge,
+	/datum/action/cooldown/spell/bind_armament,
+	/datum/action/cooldown/spell/bind_weapon,
+	/datum/action/cooldown/spell/fridigitation,
+	/datum/action/cooldown/spell/touch/orison,
+	/datum/action/cooldown/spell/miracle/bloodmiracle,
+))
+
+/datum/magic_aspect/proc/grant_npc_spells(mob/living/target, choice_spell)
+	if(!isliving(target))
+		return
+	if(!choice_spell)
+		var/list/options = choice_spells - mastery_choice_spells
+		if(length(options))
+			choice_spell = pick(options)
+	var/list/paths = list()
+	for(var/entry in spell_order)
+		if(entry == ASPECT_CHOICE)
+			if(choice_spell)
+				paths |= choice_spell
+		else if(entry != ASPECT_POINTBUY)
+			paths |= entry
+	paths |= fixed_spells
+	if(choice_spell)
+		paths |= choice_spell
+	for(var/spell_path in paths)
+		if((spell_path in GLOB.utility_spells) || (spell_path in GLOB.npc_skipped_spells))
+			continue
+		var/datum/action/cooldown/spell/new_spell = new spell_path(target)
+		mark_aspect_spell(new_spell)
+		new_spell.Grant(target)
+
 /// Apply a named variant's spell swaps. T4 casters automatically get "mastery".
 /datum/magic_aspect/proc/apply_variant(datum/mind/target, variant_name)
 	if(!variant_name || !length(variants) || !(variant_name in variants))
@@ -146,13 +179,13 @@
 	for(var/spell_path in choice_spells)
 		if(LAZYLEN(skip_spells) && (spell_path in skip_spells))
 			continue
-		var/datum/existing = target.get_spell(spell_path)
+		var/datum/existing = target.get_spell(spell_path, specific = TRUE)
 		if(existing)
 			target.RemoveSpell(existing)
 	for(var/spell_path in fixed_spells)
 		if(LAZYLEN(skip_spells) && (spell_path in skip_spells))
 			continue
-		var/datum/existing = target.get_spell(spell_path)
+		var/datum/existing = target.get_spell(spell_path, specific = TRUE)
 		if(existing)
 			target.RemoveSpell(existing)
 	for(var/variant_name in variants)
@@ -161,13 +194,13 @@
 			var/upgrade_path = swaps[base_path]
 			if(LAZYLEN(skip_spells) && (upgrade_path in skip_spells))
 				continue
-			var/datum/existing = target.get_spell(upgrade_path)
+			var/datum/existing = target.get_spell(upgrade_path, specific = TRUE)
 			if(existing)
 				target.RemoveSpell(existing)
 	for(var/spell_path in pointbuy_spells)
 		if(LAZYLEN(skip_spells) && (spell_path in skip_spells))
 			continue
-		var/datum/existing = target.get_spell(spell_path)
+		var/datum/existing = target.get_spell(spell_path, specific = TRUE)
 		if(existing)
 			target.RemoveSpell(existing)
 
@@ -222,6 +255,15 @@
 
 /datum/magic_aspect/pseudo/mistwalker
 	name = "Mistwalker"
+
+/datum/magic_aspect/pseudo/hornwulf
+	name = "Hornwulf"
+
+/datum/magic_aspect/pseudo/lamplighter
+	name = "Lamplighter"
+
+/datum/magic_aspect/pseudo/psydonite
+	name = "Psydonite"
 
 GLOBAL_LIST_INIT(magic_aspects_major, init_magic_aspects(ASPECT_MAJOR))
 GLOBAL_LIST_INIT(magic_aspects_minor, init_magic_aspects(ASPECT_MINOR))

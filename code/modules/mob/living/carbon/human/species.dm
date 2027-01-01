@@ -69,6 +69,10 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 	var/limbs_id		//this is used if you want to use a different species limb sprites. Mainly used for angels as they look like humans.
 	var/clothes_id //id for clothes
 	var/name	// this is the fluff name. these will be left generic (such as 'Lizardperson' for the lizard race) so servers can change them to whatever
+	/// Cosmetic race titles available in character creation.
+	var/list/race_titles
+	/// Selected cosmetic title for this particular body.
+	var/race_title
 	var/desc
 	var/desc_title
 	var/list/mechanics_explanations // if this species has unique mechanics, explain each of them here. try to keep separate mechanics separated as individual list items
@@ -413,7 +417,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 
 //Called when cloning, copies some vars that should be kept
 /datum/species/proc/copy_properties_from(datum/species/old_species)
-	return
+	race_title = sanitize_inlist_no_pick(old_species.race_title, race_titles, null)
 
 //Please override this locally if you want to define when what species qualifies for what rank if human authority is enforced.
 /datum/species/proc/qualifies_for_rank(rank, list/features)
@@ -522,6 +526,8 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 			var/datum/organ_dna/new_dna = neworgan.create_organ_dna()
 			C.dna.organ_dna[slot] = new_dna
 
+	C.update_body()
+
 /datum/species/proc/random_character(mob/living/carbon/human/H)
 	H.real_name = random_name(H.gender,1)
 //	H.age = pick(possible_ages)
@@ -539,12 +545,11 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 		H.dna.real_name = H.real_name
 		H.dna.features = get_random_features()
 		H.dna.body_markings = get_random_body_markings(H.dna.features)
-	H.update_body()
-	H.update_hair()
-	H.update_body_parts()
+	H.update_body(TRUE)
 
 
 /datum/species/proc/on_species_gain(mob/living/carbon/C, datum/species/old_species, datum/preferences/pref_load)
+	SHOULD_CALL_PARENT(TRUE)
 	// Drop the items the new species can't wear
 	if((AGENDER in species_traits))
 		C.gender = PLURAL
@@ -667,7 +672,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 
 /datum/species/proc/handle_body(mob/living/carbon/human/H)
 	H.remove_overlay(BODY_LAYER)
-	H.remove_overlay(ABOVE_BODY_FRONT_LAYER)
+	H.remove_overlay(BODY_FRONT_FRONT_LAYER)
 
 	var/list/standing = list()
 
@@ -685,7 +690,8 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 #ifdef MATURESERVER
 		if(H.dna.species.hairyness)
 			var/mutable_appearance/bodyhair_overlay = mutable_appearance(H.dna.species.get_limbs_icon(H), "[H.dna.species.hairyness]", -BODY_LAYER)
-			bodyhair_overlay.color = "#" + H.hair_color
+			var/hairycolor = H.get_hair_color()
+			bodyhair_overlay.color = hairycolor
 			standing += bodyhair_overlay
 #endif
 
@@ -693,7 +699,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 		H.overlays_standing[BODY_LAYER] = standing
 
 	H.apply_overlay(BODY_LAYER)
-	H.apply_overlay(ABOVE_BODY_FRONT_LAYER)
+	H.apply_overlay(BODY_FRONT_FRONT_LAYER)
 
 //This exists so sprite accessories can still be per-layer without having to include that layer's
 //number in their sprite name, which causes issues when those numbers change.
@@ -1085,11 +1091,15 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 
 	if(H.nutrition > 0 && H.stat != DEAD && !HAS_TRAIT(H, TRAIT_NOHUNGER))
 		var/hunger_rate = HUNGER_FACTOR
+		if(HAS_TRAIT(H, TRAIT_HEMOPHAGE)) // default hunger rate has proven way too high for hemophages
+			hunger_rate *= 0.7
 		H.adjust_nutrition(-hunger_rate)
 
 	if(H.hydration > 0 && H.stat != DEAD && !HAS_TRAIT(H, TRAIT_NOHUNGER))
 
 		var/hydration_rate = HUNGER_FACTOR
+		if(HAS_TRAIT(H, TRAIT_HEMOPHAGE))
+			hydration_rate *= 0.7
 		H.adjust_hydration(-hydration_rate)
 
 	if(H.nutrition > NUTRITION_LEVEL_FULL)
@@ -1230,7 +1240,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 	if(H.gender == FEMALE)
 		H.facial_hairstyle = "Nothing"
 	H.hairstyle = "Bald"
-	H.update_hair()
+	H.rebuild_obscured_flags()
 
 //////////////////
 // ATTACK PROCS //
@@ -1384,6 +1394,12 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 			to_chat(user, span_warning("Unfortunately, there's nothing there."))
 			return 0
 
+		var/datum/status_effect/buff/clash/limbguard/LG = target.has_status_effect(/datum/status_effect/buff/clash/limbguard)
+		if(LG)
+			if(LG.protected_zone == selzone && LG.is_active)    // We "missed" into limbguard's protected zone.
+				LG.process_touch(target, user, target)
+				return
+
 		if(!target.lying_attack_check(user))
 			return 0
 
@@ -1397,7 +1413,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 		var/base_intdamfactor = user.used_intent?.intent_intdamage_factor
 		if(isnum(base_intdamfactor))
 			base_intdamfactor *= glove_intdamfactor_mult
-		var/armor_block = target.run_armor_check(selzone, "blunt", armor_penetration = PEN_NONE, blade_dulling = user.used_intent.blade_class, damage = damage, intdamfactor = base_intdamfactor)
+		var/armor_block = target.run_armor_check(selzone, user.used_intent.item_d_type, armor_penetration = PEN_NONE, blade_dulling = user.used_intent.blade_class, damage = damage, intdamfactor = base_intdamfactor)
 
 		target.lastattacker = user.real_name
 		if(target.mind)
@@ -1533,7 +1549,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 			else
 				target.Move(target_shove_turf, shove_dir)
 				if(get_turf(target) == target_oldturf)
-					target_table = has_table_surface(target_shove_turf.contents)
+					target_table = get_table_surface(target_shove_turf.contents)
 	//				target_disposal_bin = locate(/obj/machinery/disposal/bin) in target_shove_turf.contents
 					if(target_table)
 						shove_blocked = TRUE
@@ -1757,7 +1773,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 
 		if(get_turf(target) == target_oldturf)
 			if(stander)
-				target_table = has_table_surface(target_shove_turf.contents)
+				target_table = get_table_surface(target_shove_turf.contents)
 				shove_blocked = TRUE
 		else
 			if(HAS_TRAIT(user, TRAIT_STRONGKICK))
@@ -2080,13 +2096,10 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 				if(bloody)	//Apply blood
 					if(H.wear_mask)
 						H.wear_mask.add_mob_blood(H)
-						H.update_inv_wear_mask()
 					if(H.head)
 						H.head.add_mob_blood(H)
-						H.update_inv_head()
 					if(H.glasses && prob(33))
 						H.glasses.add_mob_blood(H)
-						H.update_inv_glasses()
 
 			if(BODY_ZONE_CHEST)
 //				if(H.stat == CONSCIOUS && !I.get_sharpness() && armor_block < 50)
@@ -2097,13 +2110,10 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 				if(bloody)
 					if(H.wear_armor)
 						H.wear_armor.add_mob_blood(H)
-						H.update_inv_armor()
 					if(H.wear_shirt)
 						H.wear_shirt.add_mob_blood(H)
-						H.update_inv_shirt()
 					if(H.wear_pants)
 						H.wear_pants.add_mob_blood(H)
-						H.update_inv_pants()
 
 		if(Iforce > 10 || Iforce >= 5 && prob(Iforce))
 			H.forcesay(GLOB.hit_appends)	//forcesay checks stat already.
@@ -2123,7 +2133,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 			H.stop_pulling(TRUE)
 
 	if(user != H && user.mind && H.mind)	// Maso / Sadism check. No self-hits, it's already very easy to fulfill like this.
-		var/painpercent = H.get_complex_pain() / H.pain_threshold
+		var/painpercent = (H.get_complex_pain() / H.pain_threshold) * 100
 		if(painpercent >= 100)
 			if(H.get_flaw(/datum/charflaw/addiction/masochist))
 				H.sate_addiction(/datum/charflaw/addiction/masochist)
@@ -2173,7 +2183,7 @@ GLOBAL_LIST_INIT(body_builds, init_body_builds())
 					shake_camera(H, 2, 2)
 					H.stuttering += 5
 				if(damage_amount > 10 && !HAS_TRAIT(H, TRAIT_NOPAINSTUN) && !HAS_TRAIT(H, TRAIT_IRONMAN) && !HAS_TRAIT(H, TRAIT_IGNOREDAMAGESLOWDOWN))
-					H.Slowdown(clamp(damage_amount/10, 1, 5))
+					H.apply_slowdown(clamp(damage_amount / 5, 3, 9) SECONDS)
 					shake_camera(H, 1, 1)
 				if(H.show_redflash())
 					if(damage_amount < 10)

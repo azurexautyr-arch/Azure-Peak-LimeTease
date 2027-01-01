@@ -28,8 +28,12 @@
 
 	if(ismob(the_target)) //Target is in godmode, ignore it.
 		var/mob/M = the_target
-		if(GODMODE_HIDDEN(M))
+		if(GODMODE_HIDDEN(M) || HAS_TRAIT(M, TRAIT_AI_IGNORED))
 			return FALSE
+		if(istype(M, /mob/living/simple_animal/hostile/retaliate/rogue/ooze_blob/pure_form))
+			var/mob/living/simple_animal/hostile/retaliate/rogue/ooze_blob/pure_form/ooze = M
+			if(world.time < ooze.hostile_grace_until)
+				return FALSE // Grace period, mobs won't target player oozes for 15 seconds after their revival transformation.
 
 	if(living_mob.see_invisible < the_target.invisibility)//Target's invisible to us, forget it
 		return FALSE
@@ -44,6 +48,8 @@
 		// Short circuits the expensive faction check call if they are dead
 		if(L.stat || faction_check(living_mob, L))
 			return FALSE
+		if(SEND_SIGNAL(living_mob, COMSIG_LIVING_AI_VET_TARGET, L) & COMPONENT_AI_REFUSE_TARGET)
+			return FALSE
 		return TRUE
 
 	return FALSE
@@ -57,6 +63,14 @@
 
 /datum/targetting_datum/basic/ignore_faction/faction_check(mob/living/living_mob, mob/living/the_target)
 	return FALSE
+
+/datum/targetting_datum/basic/marked
+	var/list/marks = list()
+
+/datum/targetting_datum/basic/marked/can_attack(mob/living/living_mob, atom/the_target)
+	if(!(WEAKREF(the_target) in marks))
+		return FALSE
+	return ..()
 
 GLOBAL_DATUM_INIT(conjured_targetting, /datum/targetting_datum/basic/conjured, new)
 

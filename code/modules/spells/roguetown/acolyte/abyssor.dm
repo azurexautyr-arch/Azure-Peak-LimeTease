@@ -8,7 +8,7 @@
 
 /obj/effect/proc_holder/spell/invoked/aquatic_compulsion
 	name = "Aquatic Compulsion"
-	desc = "Compel a random fish to leap out from targeted water tile and towards you. Standing still may yield you continuously, as long as your Devotion and stamina holds. Costs will increase over time."
+	desc = "Compel a random fish to leap out from targeted water tile and towards you. Standing still may yield you more fish continuously, as long as your Devotion and stamina holds. Costs will increase over time. Can only yield the most common kinds of fish present in the waters."
 	action_icon = 'icons/mob/actions/abyssormiracles.dmi'
 	overlay_icon = 'icons/mob/actions/abyssormiracles.dmi'
 	overlay_state = "aqua"
@@ -157,7 +157,7 @@
 			revert_cast()
 			return FALSE
 	else
-		AF = source.simple_dispense_reward(A, T, T)
+		AF = source.simple_dispense_reward(A, T, T, user)
 	if(!AF && !ispath(A, /mob/living))
 //		to_chat(user, "FAIL: spawn failed")
 		channeling = FALSE
@@ -222,7 +222,7 @@
 			if(!source.spend_reward_count(A2))
 				break
 		else
-			AF2 = source.simple_dispense_reward(A2, T, T)
+			AF2 = source.simple_dispense_reward(A2, T, T, user)
 		if(!AF2 && !ispath(A2, /mob/living))
 //			to_chat(user, "BREAK: spawn failed")
 			break
@@ -602,8 +602,8 @@
 	F.ai_controller.set_blackboard_key(BB_MAIN_TARGET, target)
 	F.ai_controller.insert_blackboard_key_lazylist(BB_BASIC_MOB_RETALIATE_LIST, target)
 
-	F.visible_message(span_notice("A [F] manifests following after [target]... countless teeth bared with hostility!"))
-	return TRUE
+	F.visible_message(span_notice("\A [F] manifests following after [target], countless teeth bared with hostility!"))
+	return F
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // T3 - Summon Dreamfiend - Consumes an anglerfish to bless a target with ability to call upon Abyssal Strength. //

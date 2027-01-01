@@ -1,5 +1,5 @@
-#define BOULDER_MODE_HEAVE "heave"
-#define BOULDER_MODE_DROP "drop"
+#define BOULDER_MODE_HEAVE 1
+#define BOULDER_MODE_DROP 2
 
 /datum/action/cooldown/spell/menhir
 	button_icon = 'icons/mob/actions/mage_geomancy.dmi'
@@ -40,7 +40,7 @@
 
 	spell_requirements = SPELL_REQUIRES_NO_ANTIMAGIC | SPELL_REQUIRES_HUMAN | SPELL_REQUIRES_SAME_Z
 
-	var/boulder_mode = BOULDER_MODE_HEAVE
+	impact_radius = 1
 	var/heave_damage = SPELL_DMG(90)
 	var/drop_damage = 90
 	var/drop_splash = 35
@@ -48,39 +48,31 @@
 	var/frag_count = 8
 	var/frag_damage = SPELL_DMG(15)
 	var/pillar_lifetime = 15 SECONDS
-	var/static/list/mode_labels = list(BOULDER_MODE_HEAVE = "HEAVE", BOULDER_MODE_DROP = "DROP")
+	modes = list(list("tag" = "HEAVE", "name" = "Heave"), list("tag" = "DROP", "name" = "Drop"))
+	default_maptext_x = 5
 
-/datum/action/cooldown/spell/menhir/Grant(mob/grant_to)
-	. = ..()
+/datum/action/cooldown/spell/menhir/proc/is_drop_mode()
+	return current_mode == BOULDER_MODE_DROP
+
+/datum/action/cooldown/spell/menhir/proc/set_drop_mode(drop)
+	var/wanted = drop ? BOULDER_MODE_DROP : BOULDER_MODE_HEAVE
+	if(current_mode == wanted)
+		return
+	current_mode = wanted
 	update_mode_maptext()
 
-/datum/action/cooldown/spell/menhir/toggle_alt_mode(mob/user)
-	boulder_mode = (boulder_mode == BOULDER_MODE_HEAVE) ? BOULDER_MODE_DROP : BOULDER_MODE_HEAVE
-	to_chat(user, span_notice("Menhir set to: [mode_labels[boulder_mode]]."))
-	update_mode_maptext()
-	return TRUE
-
-/datum/action/cooldown/spell/menhir/proc/update_mode_maptext()
-	var/label = mode_labels[boulder_mode]
-	for(var/datum/hud/hud as anything in viewers)
-		var/atom/movable/screen/movable/action_button/B = viewers[hud]
-		var/atom/movable/screen/arc_maptext_holder/holder
-		for(var/atom/movable/screen/arc_maptext_holder/existing in B.vis_contents)
-			holder = existing
-			break
-		if(!holder)
-			holder = new(B)
-			B.vis_contents.Add(holder)
-		holder.maptext = MAPTEXT(label)
-		holder.maptext_x = 5
-		holder.color = GLOW_COLOR_EARTHEN
+/datum/action/cooldown/spell/menhir/get_impact_turfs(atom/center)
+	if(is_drop_mode())
+		return ..()
+	var/turf/epicenter = get_turf(center)
+	return epicenter ? list(epicenter) : list()
 
 /datum/action/cooldown/spell/menhir/cast(atom/cast_on)
 	. = ..()
 	var/mob/living/carbon/human/H = owner
 	if(!istype(H))
 		return FALSE
-	if(boulder_mode == BOULDER_MODE_DROP)
+	if(current_mode == BOULDER_MODE_DROP)
 		var/turf/target = get_turf(cast_on)
 		if(!target)
 			return FALSE
@@ -100,11 +92,13 @@
 	B.frag_damage = frag_damage
 	B.pillar_lifetime = pillar_lifetime
 	B.firer = H
+	B.def_zone = H.zone_selected || BODY_ZONE_CHEST
 	B.preparePixelProjectile(aim, H)
 	B.fire()
 
 /datum/action/cooldown/spell/menhir/proc/do_drop(mob/living/carbon/human/H, turf/target)
-	new /obj/effect/temp_visual/telegraph/geomancy(target)
+	var/obj/effect/temp_visual/falling_boulder/boulder = /obj/effect/temp_visual/falling_boulder
+	new /obj/effect/temp_visual/telegraph/geomancy(target, drop_telegraph_time + initial(boulder.duration))
 	target.visible_message(span_boldwarning("A shadow spreads over [target] - a boulder plummets from the sky!"))
 	playsound(target, 'sound/combat/wooshes/blunt/wooshhuge (2).ogg', 60, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(drop_fall), target, H), drop_telegraph_time)
@@ -123,7 +117,7 @@
 		S.take_damage(drop_damage, BRUTE, "blunt", object_damage_multiplier = 2)
 	for(var/mob/living/L in target)
 		strike_mob(H, L, SPELL_DMG(drop_damage))
-	for(var/turf/T in range(1, target))
+	for(var/turf/T in range(impact_radius, target))
 		if(T == target)
 			continue
 		for(var/mob/living/L in T)
@@ -152,7 +146,7 @@
 		return
 	if(ishuman(L))
 		if(arcyne_strike(H, L, null, dmg, H.zone_selected || BODY_ZONE_CHEST, BCLASS_BLUNT, \
-			spell_name = name, damage_type = BRUTE, skip_animation = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
+			spell_name = name, damage_type = BRUTE, skip_animation = TRUE, spell_aim = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
 			return
 	else
 		L.adjustBruteLoss(SPELL_DMG_VS(L, dmg))
@@ -175,9 +169,12 @@
 
 /obj/projectile/magic/boulder
 	name = "boulder"
+	collision_element = PROJECTILE_ELEMENT_EARTH
+	collision_bursts = TRUE
 	icon = 'icons/obj/magic_projectiles.dmi'
 	icon_state = "boulder"
 	damage = SPELL_DMG(100)
+	def_zone = BODY_ZONE_CHEST
 	nodamage = FALSE
 	damage_type = BRUTE
 	woundclass = BCLASS_BLUNT

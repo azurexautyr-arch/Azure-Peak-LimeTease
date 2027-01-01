@@ -13,11 +13,16 @@
 	min_pq = 2		//Will be handled by classes if PQ limiting is needed. --But Until then, learn escalation, mercs.
 	max_pq = null
 	round_contrib_points = 1
+	quest_claim_barred = TRUE
+	quest_claim_towner_allowed = TRUE
+	quest_claim_lowpop_allowed = TRUE
+	quest_claim_solo_allowed = TRUE
 	townie_contract_gate_exempt = TRUE
 	outfit = null	//Handled by classes
 	outfit_female = null
 	advclass_cat_rolls = list(CTAG_MERCENARY = 20)
 	job_traits = list(TRAIT_STEELHEARTED)
+	advjob_examine = TRUE
 	always_show_on_latechoices = TRUE
 	class_categories = TRUE
 	job_subclasses = list(
@@ -55,9 +60,9 @@
 		/datum/advclass/mercenary/blackoak_ranger,
 		/datum/advclass/mercenary/blackoak_adept,
 		/datum/advclass/mercenary/underdweller,
-		/datum/advclass/mercenary/grudgebearer,
-		/datum/advclass/mercenary/grudgebearer_soldier,
-		/datum/advclass/mercenary/trollslayer,
+		/datum/advclass/mercenary/isenban,
+		/datum/advclass/mercenary/isenban_soldier,
+		/datum/advclass/mercenary/hornwulf,
 		/datum/advclass/mercenary/lirvanmerc
 	)
 	has_subprefs = TRUE
@@ -116,6 +121,10 @@
 
 /datum/advclass/mercenary/post_equip(mob/living/carbon/human/H) // has to be here because this is done AFTER subclass selection
 	. = ..()
+	add_verb(H, /mob/living/carbon/human/proc/mercenary_statusupdate)
+	if(istype(SSjob.GetJob(H.job), /datum/job/roguetown/mercenary))
+		add_verb(H, /mob/living/carbon/human/proc/mercenary_end_contract)
+		grant_merc_contract(H)
 	var/list/subprefs = H.client?.prefs?.job_subprefs
 	if(!subprefs)
 		return

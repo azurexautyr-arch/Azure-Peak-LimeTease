@@ -94,7 +94,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more.")) // If you have already done a ritual in the last 30 minutes, you cannot do another.
 		return
-	var/riteselection = input(user, "Rituals of the Sun", src) as null|anything in solarrites // When you use an open hand on a rune, It'll give you a selection of all the rites available from that rune
+	var/riteselection = tgui_input_list(user, "Rituals of the Sun", "make your choice", null|solarrites)// When you use an open hand on a rune, It'll give you a selection of all the rites available from that rune
 	switch(riteselection) // rite selection goes in this section, try to do something fluffy. Presentation is most important here, truthfully.
 		if("Guiding Light") // User selects Guiding Light, begins the stuff for it
 			if(!do_after(user, 5 SECONDS)) // just flavor stuff before activation
@@ -147,7 +147,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of the Moon", src) as null|anything in lunarrites
+	var/riteselection = tgui_input_list(user, "Rituals of the Moon", src, null|lunarrites)
 	switch(riteselection) // put ur rite selection here
 		if("Moonlight Dance")
 			if(!do_after(user, 5 SECONDS))
@@ -208,7 +208,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "The Twin-Mask's Trickeries", src) as null|anything in trickstersrites
+	var/riteselection = tgui_input_list(user, "The Twin-Mask's Trickeries", src, null|trickstersrites)
 	switch(riteselection) // put ur rite selection here
 		if("Stagehand's Silence")
 			if(!do_after(user, 5 SECONDS))
@@ -248,7 +248,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Justice", src) as null|anything in ravoxrites
+	var/riteselection = tgui_input_list(user, "Rituals of Justice", src, ravoxrites)
 	switch(riteselection)
 		if("Vow to Ravox") // Ideally stick to this style for rites. Early returns + negatives. Minimises the "pyramid" shape you can see in Astrata, which I've left untouched for now -- CODEATHON
 			var/target = user
@@ -289,7 +289,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Plague", src) as null|anything in plaguerites
+	var/riteselection = tgui_input_list(user, "Rituals of Plague", src, plaguerites)
 	switch(riteselection) // put ur rite selection here
 		if("Flylord's Triage")
 			if(do_after(user, 50))
@@ -315,7 +315,7 @@
 			for(var/mob/living/carbon/human/persononrune in onrune)
 				if(HAS_TRAIT(persononrune, TRAIT_ROT_EATER))
 					folksonrune += persononrune
-			var/target = input(user, "Choose a host") as null|anything in folksonrune
+			var/target = tgui_input_list(user, "Choose a host", "make your choice", null|folksonrune)
 			if(!target)
 				return
 			user.say("Before your greatness, I swear a vow!!")
@@ -380,7 +380,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of the Beast", src) as null|anything in dendorrites
+	var/riteselection = tgui_input_list(user, "Rituals of the Beast", src, null|dendorrites)
 	switch(riteselection)
 		if("Rite of the Lesser Volf")
 			var/mob/living/target = null
@@ -434,7 +434,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Creation", src) as null|anything in forgerites
+	var/riteselection = tgui_input_list(user, "Rituals of Creation", src, null|forgerites)
 	switch(riteselection)
 		if("Bestow Blessing")
 			if(!do_after(user, 5 SECONDS))
@@ -517,7 +517,7 @@
 		to_chat(user,span_warning("No rites are currently available."))
 		return
 
-	var/riteselection = input(user, "Rites of his dream", src) as null|anything in available_rites
+	var/riteselection = tgui_input_list(user, "Rites of his dream", src, null|available_rites)
 	switch(riteselection)
 		if("Rite of the Crystal Spire")
 			if(do_after(user, 50))
@@ -537,10 +537,10 @@
 				return
 
 			var/list/weapon_options = list(
-				"Dreamreaver Greataxe" = image(icon = 'icons/roguetown/weapons/axes64.dmi', icon_state = "dreamaxe"),
-				"Harmonious Spear" = image(icon = 'icons/roguetown/weapons/polearms64.dmi', icon_state = "dreamspear"),
-				"Oozing Sword" = image(icon = 'icons/roguetown/weapons/swords64.dmi', icon_state = "dreamsword"),
-				"Thunderous Trident" = image(icon = 'icons/roguetown/weapons/polearms64.dmi', icon_state = "dreamtri")
+				"Dreamreaver Greataxe" = image(icon = 'icons/roguetown/weapons/melee/axes64.dmi', icon_state = "dreamaxe"),
+				"Harmonious Spear" = image(icon = 'icons/roguetown/weapons/melee/polearms64.dmi', icon_state = "dreamspear"),
+				"Oozing Sword" = image(icon = 'icons/roguetown/weapons/melee/swords64.dmi', icon_state = "dreamsword"),
+				"Thunderous Trident" = image(icon = 'icons/roguetown/weapons/melee/polearms64.dmi', icon_state = "dreamtri")
 			)
 
 			var/choice = show_radial_menu(user, src, weapon_options, require_near = TRUE, tooltips = TRUE)
@@ -594,10 +594,10 @@
 		var/current_skill = user.get_skill_level(skill_to_teach)
 		var/current_athletics = user.get_skill_level(/datum/skill/misc/athletics)
 		if(current_skill < 4)
-			user.adjust_skillrank_up_to(skill_to_teach, 4)
+			user.adjust_skillrank_up_to(skill_to_teach, SKILL_LEVEL_EXPERT)
 			to_chat(user, span_notice("Knowledge of [skill_to_teach.name] floods your mind!"))
 		if(current_athletics < 6)
-			user.adjust_skillrank_up_to(/datum/skill/misc/athletics, 6)
+			user.adjust_skillrank_up_to(/datum/skill/misc/athletics, SKILL_LEVEL_LEGENDARY)
 			to_chat(user, span_notice("Your endurance swells!"))
 	else
 		to_chat(user, span_warning("The dream fails to take shape."))
@@ -614,7 +614,7 @@
 	loc.visible_message(span_cult("Ethereal tendrils emerge from the rune, wrapping around [target]'s body. Their form shifts and warps as dream-stuff solidifies into armor."))
 	spawn(20)
 		playsound(loc, 'sound/combat/hits/onmetal/grille (2).ogg', 50)
-		target.equipOutfit(/datum/outfit/job/roguetown/dreamwalker_armorrite)
+		target.equipOutfit(/datum/outfit/job/roguetown/dreamwalker)
 		spawn(40)
 			to_chat(target, span_purple("Reality is but a fragile dream. You are the dreamer, and your will is law."))
 
@@ -630,7 +630,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Which rite will you perform?", "Rune of Storms") as null|anything in stormrites
+	var/riteselection = tgui_input_list(user, "Which rite will you perform?", "Rune of Storms", null|stormrites)
 	switch(riteselection)
 		if("Rite of the Tides")
 			if(do_after(user, 50))
@@ -710,7 +710,7 @@
 	var/obj/upgraded_rune_type = /obj/structure/active_abyssor_rune/greater
 
 /obj/item/abyssal_marker/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, "It shatters the barrier between reality and NIGHTMARE")
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, "It shatters the barrier between reality and NIGHTMARE"))
 
 /obj/item/abyssal_marker/volatile
 	name = "volatile abyssal marker"
@@ -729,7 +729,7 @@
 	upgraded_rune_type = null
 
 /obj/item/abyssal_marker/tidal/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_SUSPICIOUS, "It shatters the barrier between reality and NIGHTMARE")
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_SUSPICIOUS, "It shatters the barrier between reality and NIGHTMARE"))
 
 /obj/item/abyssal_marker/volatile/Initialize(mapload)
 	. = ..()
@@ -1086,7 +1086,7 @@
 	name = "Rune of Death"
 	desc = "A holy rune of <font color='425363'>Necra.</font> Quiet acceptance stirs within you."
 	icon_state = "necra_chalky"
-	var/deathrites = list("Undermaiden's Bargain", "The Toll", "Shatter the Binds")
+	var/list/deathrites = list("Undermaiden's Bargain", "The Toll", "Shatter the Binds")
 	var/coinslot = 0
 
 
@@ -1110,16 +1110,20 @@
 	if((user.patron?.type) != /datum/patron/divine/necra)
 		to_chat(user,span_warning("I hear angered whispering...I probably shouldn't touch this."))
 		return
-	if(!HAS_TRAIT(user, TRAIT_RITUALIST))
+	if(!(HAS_TRAIT(user, TRAIT_RITUALIST) || HAS_TRAIT(user, TRAIT_LESSER_RITUALIST)))
 		to_chat(user,span_warning("I don't know the proper rites for this..."))
 		return
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/list/current_rites = deathrites
+	var/list/current_rites = deathrites.Copy()
 	if(SSevent_scheduler.fog_scheduled)
 		current_rites += "Hollow the Mist"
-	var/riteselection = input(user, "Rituals of Death", src) as null|anything in current_rites
+	if(HAS_TRAIT(user, TRAIT_LESSER_RITUALIST)) // only The Toll for you, ser.
+		current_rites = list("The Toll")
+	var/riteselection = tgui_input_list(user, "Rituals of Death", src, null|current_rites)
+	if(!riteselection)
+		return
 	switch(riteselection) // put ur rite selection here
 		if("Hollow the Mist")
 			loc.visible_message(span_warning("[user] begins to chant in a low, vibrating hum, their voice sounding like grinding bone..."))
@@ -1156,14 +1160,14 @@
 				icon_state = "necra_chalky"
 		if("The Toll")
 			if(!coinslot)
-				to_chat(user, "This rite requires the toll to be prepared...")
+				to_chat(user, span_warning("This rite requires the toll to be prepared..."))
 				return
 			var/onrune = view(1, loc)
 			var/list/folksonrune = list()
 			for(var/mob/living/carbon/human/persononrune in onrune)
 				if(persononrune.stat == DEAD)
 					folksonrune += persononrune
-			var/target = input(user, "Choose a supplicant") as null|anything in folksonrune
+			var/target = tgui_input_list(user, "Choose a supplicant", "make your choice", null|folksonrune)
 			if(target)
 				loc.visible_message(span_warning("[user] draws spectral strands of Lux up through the air, tearing the veil between lyfe and death!"))
 				playsound(user, 'sound/vo/mobs/ghost/whisper (3).ogg', 100, FALSE, -1)
@@ -1265,9 +1269,14 @@
 	if(HAS_TRAIT(target, TRAIT_IRONMAN))
 		target.apply_status_effect(/datum/status_effect/debuff/integrity_rig, 11 MINUTES)
 		target.visible_message(span_danger("[target] is looking on the verge of exploding again! Their core may need an extra whack from a hammer."))
-	target.add_stress(/datum/stressevent/necrarevive)
 	src.coinslot -= 1 // -1 coin, please insert more coins.
-	user.apply_status_effect(/datum/status_effect/debuff/ritesexpended) // only after a successful revive
+	apply_toll_revival_effects(target, user)
+
+/obj/structure/ritualcircle/necra/proc/apply_toll_revival_effects(mob/living/target, mob/living/user)
+	if(!GLOB.church_devotion?.has_fragmented_upgrade(user.patron, "revival"))
+		target.add_stress(/datum/stressevent/necrarevive)
+	if(!GLOB.church_devotion?.has_fragmented_upgrade(user.patron, "revival_2"))
+		user.apply_status_effect(/datum/status_effect/debuff/ritesexpended) // only after a successful revive
 
 /obj/structure/ritualcircle/necra/proc/undermaidenbargain(src)
 	var/ritualtargets = view(7, loc)
@@ -1383,7 +1392,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Love", src) as null|anything in peacerites
+	var/riteselection = tgui_input_list(user, "Rituals of Love", src, null|peacerites)
 	switch(riteselection) // put ur rite selection here
 		if("Rite of Pacification")
 			if(!do_after(user, 5 SECONDS))
@@ -1408,7 +1417,7 @@
 			for(var/mob/living/carbon/human/persononrune in onrune)
 				if(HAS_TRAIT(persononrune, TRAIT_EXTEROCEPTION))//Only works on Eorans
 					folksonrune += persononrune
-			var/target = input(user, "Choose a host") as null|anything in folksonrune
+			var/target = tgui_input_list(user, "Choose a host", "make your choice", null|folksonrune)
 			if(!target)
 				return
 			user.say("I stand before you Mother to beg your ear and swear an oath!!")
@@ -1469,7 +1478,7 @@
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_smallred("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Divinity", src) as null|anything in decarites
+	var/riteselection = tgui_input_list(user, "Rituals of Divinity", src, null|decarites)
 	switch(riteselection) // put ur rite selection here
 		if()
 */
@@ -1500,7 +1509,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Progress", src) as null|anything in zizorites
+	var/riteselection = tgui_input_list(user, "Rituals of Progress", src, null|zizorites)
 	switch(riteselection)
 		if("Rite of Armaments")
 			if(user.has_status_effect(/datum/status_effect/debuff/armamentrites))
@@ -1514,7 +1523,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 					continue
 				if(HAS_TRAIT(persononrune, TRAIT_CABAL))
 					folksonrune += persononrune
-			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in folksonrune
+			var/mob/living/carbon/human/target = tgui_input_list(user, "Choose a host", "make your choice", null|folksonrune)
 			if(!target)
 				return
 			if(!do_after(user, 5 SECONDS))
@@ -1748,7 +1757,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Transaction", src) as null|anything in matthiosrites
+	var/riteselection = tgui_input_list(user, "Rituals of Transaction", src, null|matthiosrites)
 	switch(riteselection) // put ur rite selection here
 		if("Rite of Armaments")
 			if(user.has_status_effect(/datum/status_effect/debuff/armamentrites))
@@ -1762,7 +1771,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 					continue
 				if(HAS_TRAIT(persononrune, TRAIT_FREEMAN))
 					folksonrune += persononrune
-			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in folksonrune
+			var/mob/living/carbon/human/target = tgui_input_list(user, "Choose a host", "make your choice", null|folksonrune)
 			if(!target)
 				return
 			if(!do_after(user, 5 SECONDS))
@@ -1931,7 +1940,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Violence", src) as null|anything in graggarrites
+	var/riteselection = tgui_input_list(user, "Rituals of Violence", src, null|graggarrites)
 	switch(riteselection) // put ur rite selection here
 		if("Rite of Armaments")
 			if(user.has_status_effect(/datum/status_effect/debuff/armamentrites))
@@ -1945,7 +1954,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 					continue
 				if(HAS_TRAIT(persononrune, TRAIT_HORDE))
 					folksonrune += persononrune
-			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in folksonrune
+			var/mob/living/carbon/human/target = tgui_input_list(user, "Choose a host", "make your choice", null|folksonrune)
 			if(!target)
 				return
 			if(!do_after(user, 5 SECONDS))
@@ -2082,7 +2091,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 	)
 
 	to_world(span_danger("A war ritual has been completed! Goblin portals begin to tear open across the land!"))
-	SSParticleWeather?.run_weather(pick(/datum/particle_weather/blood_rain_gentle, /datum/particle_weather/blood_rain_storm))
+	SSweather?.run_weather(pick(/datum/weather/blood_rain_gentle, /datum/weather/blood_rain_storm))
 	playsound(loc, 'sound/magic/bloodrage.ogg', 100, FALSE, -1)
 	var/datum/round_event_control/gobinvade/E = new()
 	E.req_omen = FALSE
@@ -2153,7 +2162,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 	if(user.has_status_effect(/datum/status_effect/debuff/ritesexpended))
 		to_chat(user,span_warning("I have performed enough rituals for the day... I must rest before communing more."))
 		return
-	var/riteselection = input(user, "Rituals of Indulgence", src) as null|anything in baotharites
+	var/riteselection = tgui_input_list(user, "Rituals of Indulgence", src, null|baotharites)
 	switch(riteselection) // put ur rite selection here
 		if("Rite of Armaments")
 			if(user.has_status_effect(/datum/status_effect/debuff/armamentrites))
@@ -2164,7 +2173,7 @@ More uniquely, her rites always cut out the light in the room, then proc. 10 sec
 			for(var/mob/living/carbon/human/persononrune in onrune)
 				if(HAS_TRAIT(persononrune, TRAIT_DEPRAVED))
 					joyridersonrune += persononrune
-			var/mob/living/carbon/human/target = input(user, "Choose a host") as null|anything in joyridersonrune
+			var/mob/living/carbon/human/target = tgui_input_list(user, "Choose a host", "make your choice", null|joyridersonrune)
 			if(!target)
 				return
 			if(!do_after(user, 5 SECONDS))

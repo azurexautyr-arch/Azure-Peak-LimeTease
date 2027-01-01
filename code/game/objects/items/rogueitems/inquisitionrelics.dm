@@ -1,6 +1,8 @@
-// Reliquary Box and key - The Box Which contains these
+// Reliquary Box.
+	// Original choice-of-arms before Yische's Marquette. Allows one weapon (with accompying skills) to be chosen.
+	// Potentially reuseable? Worth trying out, later.
 /obj/structure/reliquarybox
-	name = "otavan reliquary"
+	name = "reliquary"
 	desc = "A foreboding red chest with a intricate lock design. It seems to only fit a very specific key. Choose wisely."
 	icon = 'icons/roguetown/misc/structure.dmi'
 	icon_state = "chestweird1"
@@ -10,7 +12,7 @@
 
 /obj/item/roguekey/psydonkey
 	icon_state = "birdkey"
-	name = "Reliquary Key"
+	name = "reliquary key"
 	desc = "The single use key with which to unleash woe. Choose wisely."
 
 /obj/structure/reliquarybox/attackby(obj/item/W, mob/user, params)
@@ -23,8 +25,8 @@
 			to_chat(user, span_info("The reliquary lock takes my key as it opens, I take a moment to ponder what power was delivered to us.."))
 			playsound(loc, 'sound/foley/doors/lock.ogg', 60)
 			to_chat(user,)
-			var/relics = list("Melancholic Crankbox - Antimagic", "Daybreak - Silver Whip", "Stigmata - Silver Halberd", "Apocrypha - Silver Greatsword", "Golgatha - SYON Shard Censer")
-			var/relicchoice = input(user, "Choose your tool", "RELICS") as anything in relics
+			var/relics = list("Melancholic Crankbox - Antimagic", "Daybreak - Silver Whip", "Stigmata - Silver Halberd", "Apocrypha - Silver Greatsword", "Golgatha - Blessings of Syon")
+			var/relicchoice = tgui_input_list(user, "CHOOSE THINE ARM", "RELICS", relics)
 			var/obj/choice
 			switch(relicchoice)
 				if("Melancholic Crankbox - Antimagic")
@@ -37,7 +39,7 @@
 				if("Apocrypha - Silver Greatsword")
 					choice = /obj/item/rogueweapon/greatsword/silver/psy
 					user.adjust_skillrank_up_to(/datum/skill/combat/swords, 4, TRUE)		//Ditto.
-				if("Golgatha - SYON Shard Censer")
+				if("Golgatha - Blessings of Syon")
 					choice = /obj/item/flashlight/flare/torch/lantern/psycenser
 			to_chat(user, span_info("I have chosen the relic, may HE guide my hand."))
 			var/obj/structure/closet/crate/chest/inqreliquary/realchest = new /obj/structure/closet/crate/chest/inqreliquary(get_turf(src))
@@ -45,9 +47,9 @@
 			choice = new choice(realchest)
 			qdel(src)
 
-
-
-// Soul Churner - Music box which applies magic resistance to Inquisition members, greatly mood debuffs everyone not a Psydon worshipper.
+// Soul Churner.
+	// Music box which applies magic resistance to Inquisition members, greatly mood debuffs everyone not a Psydon worshipper.
+	// Examination hides the true nature, unless you happen to be part of the Inquisition or are actively being debuffed by it.
 /obj/item/psydonmusicbox
 	name = "melancholic crankbox"
 	desc = ""
@@ -68,7 +70,7 @@
 /obj/item/psydonmusicbox/get_examine_highlight_status()
 	// If we are not crankin' that shit... its just a musical box, nothing weird.
 	if(cranking_true_nature == FALSE)
-		return null
+		return ..()
 	// Otherwise, it's obvious this thing is torturing souls and is fucked up and evil.
 	else
 		return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_INQUIS_CHURNER)
@@ -76,7 +78,7 @@
 /obj/item/psydonmusicbox/examine(mob/user)
 	. = ..()
 	if(HAS_TRAIT(usr, TRAIT_INQUISITION))
-		desc = "A relic from the bowels of the Grand Otavan Cathedral's thaumaturgical workshops. The spirits of fifteen heathens, bound within this infernal contraption, sign a haunting tune; one that disrupts the leylines, prevents the faithless from casting spells, and immunizing the faithful to all magicka. <b>It would be wise to not teach outsiders of its true nature</b>, and to only bring it to bear in dire circumstances."
+		desc = "A relic from the bowels of the Grand Otavan Cathedral's thaumaturgical workshops. The spirits of fifteen heathens, bound within this infernal contraption, sing a haunting tune; one that disrupts the leylines, prevents the faithless from casting spells, and immunizes the faithful to all magicka. <b>It would be wise to not teach outsiders of its true nature</b>, and to only bring it to bear in dire circumstances."
 	else
 		desc = "A cranked music box, bearing the seal of the Holy Otavan Inquisition on its side. It radiates with an inexplicable feeling of somberness."
 
@@ -101,7 +103,7 @@
 		soundloop.start()
 		var/songhearers = view(7, user)
 		for(var/mob/living/carbon/human/target in songhearers)
-			to_chat(target,span_cultsmall("[user] begins cranking the melancholic crankbox.."))
+			to_chat(target,span_cultsmall("[user] begins cranking the melancholic crankbox..."))
 	if(!cranking)
 		soundloop.stop()
 		user.remove_status_effect(/datum/status_effect/buff/cranking_soulchurner)
@@ -114,8 +116,8 @@
 /obj/item/psydonmusicbox/Destroy()
 	if(soundloop)
 		QDEL_NULL(soundloop)
-	src.visible_message(span_cult("A great deluge of souls escapes the shattered box! Their wails of vengeance and peace coalesce into an ethereal swan song, as the spirits ascend into the sky.."))
-	src.visible_message(span_hypnophrase("..before, at last, their haunting symphony finally comes to a close."))
+	src.visible_message(span_cult("A great deluge of souls escapes the shattered box! Their wails of vengeance and peace coalesce into an ethereal swan song, as the spirits ascend into the sky..."))
+	src.visible_message(span_hypnophrase("...before, at last, their haunting symphony finally comes to a close."))
 	playsound(src, 'sound/misc/otavanlament.ogg', 70, TRUE, -1)
 	return ..()
 
@@ -335,9 +337,13 @@ Inquisitorial armory down here
 	new /obj/item/rogueweapon/stoneaxe/battle/silver/psy(src)
 	*/
 
+// Censer of Syon.
+	// The birthchild of me and Free's design. In essence, a holy demon core on a stick.
+	// Blesses Psydonic-specific silver weapons and worshippers. If swung while open, it explodes with the force of a thermonuclear hand grenade.
 /obj/item/flashlight/flare/torch/lantern/psycenser
 	name = "Golgatha"
 	desc = "A masterfully-crafted thurible that, when opened, emits a ghastly perfume that reinvigorates the flesh-and-steel of Psydonites. It is said to contain a volatile fragment of the Comet Syon, which - if mishandled - can lead to unforeseen consequences."
+	icon = 'icons/roguetown/weapons/special/special32.dmi'
 	icon_state = "psycenser"
 	item_state = "psycenser"
 	light_outer_range = 8
@@ -359,7 +365,7 @@ Inquisitorial armory down here
 		. += span_info("It is gone.")
 
 /obj/item/flashlight/flare/torch/lantern/psycenser/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_VIBE_GOLGATHA, VIBEDESC_GOLGATHA)
+	return (..() || list(EXAMINEHIGHLIGHT_VIBE_GOLGATHA, VIBEDESC_GOLGATHA))
 
 /obj/item/flashlight/flare/torch/lantern/psycenser/getonmobprop(tag)
 	. = ..()
@@ -413,6 +419,11 @@ Inquisitorial armory down here
 		M.update_inv_belt()
 	damtype = BRUTE
 
+/obj/item/flashlight/flare/torch/lantern/psycenser/update_brightness(mob/user = null)
+	. = ..()
+	if(on)
+		icon_state = "[initial(icon_state)]_on"
+
 /obj/item/flashlight/flare/torch/lantern/psycenser/fire_act(added, maxstacks)
 	return
 
@@ -422,9 +433,11 @@ Inquisitorial armory down here
 		user.visible_message(span_warningbig("[user] smashes the exposed [src], shattering the shard of SYON!"))
 		user.visible_message(span_blue(pick("WHY--!!","SYON BLAS--!!","ENDU--!!","ENDURE THI--!!","WHAT THE F--!!","OH MY ALLFA--!!","OH PSYDO--!!","KABOO--!!","MASHALLA--!!","OH ADONA--!!","OH SHI--!!","PSYDO--!!","PSYDON BLAS--!!")))
 		explosion(get_turf(A), extreme_impact_range = 3, heavy_impact_range = 5, light_impact_range = 6, flame_range = 3, flash_range = 6, smoke = FALSE)
+		record_round_statistic(STATS_BOMBS_EXPLODED) //lmao
+		record_round_statistic(STATS_PSYCENSER_EXPLODE)
 		fuel = 0
 		turn_off()
-		icon_state = "psycenser-broken"
+		icon_state = "psycenser_broken"
 		possible_item_intents = list(/datum/intent/weep)
 		user.update_a_intents()
 		for(var/mob/living/carbon/human/H in view(get_turf(src)))
@@ -454,7 +467,7 @@ Inquisitorial armory down here
 
 	if(ishuman(A) && on && (user.used_intent.type == /datum/intent/bless))
 		var/mob/living/carbon/human/H = A
-		if(!user.mind?.assigned_role == "Absolver")
+		if(user.mind?.assigned_role != "Absolver")
 			to_chat(user, span_warning("The Golgatha feels... heavier than it should. Why? Why would I do this? Did He not suffer enough?"))
 			user.emote("cry")
 			return
@@ -477,11 +490,28 @@ Inquisitorial armory down here
 		else
 			to_chat(user, span_warning("They've already been blessed."))
 
+/datum/intent/bless
+	name = "bless"
+	icon_state = "inbless"
+	no_attack = TRUE
+	candodge = TRUE
+	canparry = TRUE
+
+/datum/intent/weep
+	name = "weep"
+	icon_state = "inweep"
+	no_attack = TRUE
+	candodge = FALSE
+	canparry = FALSE
+
 /obj/effect/temp_visual/censer_dust
 	icon = 'icons/effects/effects.dmi'
 	icon_state = "extinguish"
 	duration = 8
 
+// Indexer.
+	// A tool that allows the Inquisition to (painfully) extract blood for Marques and-or explicit conformation of someone's faith.
+	// False-positives, I believe, can happen.
 /obj/item/inqarticles/indexer
 	name = "\improper INDEXER"
 	desc = "A blessed ampoule with a retractable bladetip, intended to further information gathering through hematology. Siphon blood from an individual until the INDEXER clicks shut, then mail it back to Otava for cataloguing. </br>The retractable bladetip is alloyed in a special variant of blessed silver, alchemically treated to exacerbate the smallest differences in a worshipper's blood. While 'false positives' - especially from those who've received an Ascendant's miracles - are common, the device has discovered enough heathens and verebeastes to warrant its continued funding by the Archbishop of Otava."
@@ -665,6 +695,8 @@ Inquisitorial armory down here
 			M.blood_volume = max(M.blood_volume-30, 0)
 			M.handle_blood()
 			icon_state = "indexer_used"
+			if(HAS_TRAIT(M, TRAIT_HEMOPHAGE))
+				cursedblood = 1
 			if(M.mind)
 				if(M.mind.has_antag_datum(/datum/antagonist/werewolf, FALSE))
 					cursedblood = 3
@@ -768,6 +800,9 @@ Inquisitorial armory down here
 	else
 		to_chat(user, span_warning("I don't know how to use this."))
 
+// Inquiry Cordage.
+	// Pseudoreskinned ropes that can double as ammunition for the Garrote.
+	// Snaps quicker. If your Garrote breaks, you'll need this to repair it.
 /obj/item/rope/inqarticles/inquirycord
 	name = "inquiry cordage"
 	desc = "A length of thick leather inquiry cordage that has been dipped in both holy water and dye before being consecrated and spell-laced. Intended for apprehending foes and rethreading tools at the worst of times."
@@ -801,8 +836,10 @@ Inquisitorial armory down here
 			if("onbelt")
 				return list("shrink" = 0.3,"sx" = -2,"sy" = -5,"nx" = 4,"ny" = -5,"wx" = 0,"wy" = -5,"ex" = 2,"ey" = -5,"nturn" = 0,"sturn" = 0,"wturn" = 0,"eturn" = 0,"nflip" = 0,"sflip" = 0,"wflip" = 0,"eflip" = 0,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0)
 
-
-/obj/item/inqarticles/garrote // Do not give this item out freely to other classes. Do not subtype this item for other classes. This is intended purely as the Confessor's identifying sidegrade, and as a bonus for the Inspector INQ. I will be very sad if you disregard this comment. Thank you. - Yische.
+// Garrote.
+	// Strangling tool. Bypasses neck protection to allow quick and (usually) non-lethal takedowns of a target.
+	// Do not give this item out freely to other classes. Do not subtype this item for other classes. This is intended purely as the Confessor's identifying sidegrade, and as a bonus for the Inspector INQ. I will be very sad if you disregard this comment. Thank you. - Yische.
+/obj/item/inqarticles/garrote
 	name = "\proper seizing garrote" // It's nonlethal. It's so silly and fun.
 	desc = "A macabre instrument favored by the more clandestine of the Psydonian Silver Order; A length of thick leather inquiry cordage that has been dipped in both holy water and dye before being consecrated and spell-laced, held and threaded between two iron links. Perfect for apprehension."
 	icon = 'icons/roguetown/items/misc.dmi'
@@ -1026,6 +1063,12 @@ Inquisitorial armory down here
 		to_chat(user, span_danger("I [pick("garrote", "asphyxiate")] [C]!"))
 		user.changeNext_move(CLICK_CD_RESIST)	//Stops spam for choking.
 
+// Black Bag.
+	// Like the regular bag, but forceable onto someone else's head.
+	// Also works as invulnerable head protection, to prevent easier cases of cheesing.
+/obj/item/clothing/head/inqarticles
+	abstract_type = /obj/item/clothing/head/inqarticles
+
 /obj/item/clothing/head/inqarticles/blackbag
 	name = "black bag"
 	desc = "A heavily spell-weaved padded sack intended to muffle the cries made within it. Due to the heaviness of the materials involved, application and removal of these is usually difficult for the untrained."
@@ -1178,7 +1221,9 @@ Inquisitorial armory down here
 			if("onbelt")
 				return list("shrink" = 0.3,"sx" = -2,"sy" = -5,"nx" = 4,"ny" = -5,"wx" = 0,"wy" = -5,"ex" = 2,"ey" = -5,"nturn" = 0,"sturn" = 0,"wturn" = 0,"eturn" = 0,"nflip" = 0,"sflip" = 0,"wflip" = 0,"eflip" = 0,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0)
 
-
+// Black Mirror.
+	// Relic that mainly doubles as a lesser, alternative version of the Scrying Orb.
+	// Limited uses, costs a hefty portion of blood to activate and swap targets.
 /obj/item/inqarticles/bmirror
 	name = "black mirror"
 	desc = ""
@@ -1269,14 +1314,18 @@ Inquisitorial armory down here
 		to_chat(user, span_warning("It looks like it needs blood to work properly."))
 		return
 	if(!active)
-		var/input = input(user, "WHO DO YOU SEEK?", "THE PRICE IS PAID") as text|null
+		var/other = "Someone else..."
+		var/list/names = list(other) + sortList(user.mind.known_people.Copy())
+		var/input = tgui_input_list(user, "WHOM DO YOU SEEK?", "THE PRICE IS PAID", names)
+		if(input == other)
+			input = tgui_input_text(user, "WHOM DO YOU SEEK?", "THE PRICE IS PAID", max_length = MAX_NAME_LEN, encode = FALSE)
 		if(!input)
 			return
 		if(!user.key)
 			return
+		input = strip_diacritics(input)
 		for(var/mob/living/carbon/human/HL in GLOB.player_list)
-		//	to_world("going through mob: [HL] | real_name: [HL.real_name] | input: [input] | [world.time]") Mirror-bugsplatter. Disregard this.
-			if(HL.real_name == input)
+			if(strip_diacritics(HL.real_name) == input)
 				if(HAS_TRAIT(HL, TRAIT_ANTISCRYING))
 					to_chat(user, span_warning("They are not within the gaze of the Mirror."))
 					return
@@ -1295,11 +1344,10 @@ Inquisitorial armory down here
 		playsound(src, 'sound/items/blackmirror_no.ogg', 100, FALSE)
 		to_chat(user, span_warning("[src] makes a grating sound."))
 		return
-	var/lookat = null
-	if(alert(user, "WHERE ARE YOU LOOKING?", "BLACK MIRROR", "BLOOD", "FIXATION") != "BLOOD")
-		lookat = target
-	else
-		lookat = whofedme
+	var/choice = tgui_alert(user, "WHERE ARE YOU LOOKING?", "BLACK MIRROR", list("BLOOD", "FIXATION"))
+	if(!choice)
+		return
+	var/lookat = choice == "BLOOD" ? whofedme : target
 	playsound(src, 'sound/items/blackmirror_use.ogg', 100, FALSE)
 	ADD_TRAIT(user, TRAIT_NOSSDINDICATOR, "blackmirror")
 	var/mob/dead/observer/eye/screye/blackmirror/S = user.scry_ghost()
@@ -1649,7 +1697,7 @@ GLOBAL_LIST_INIT(inquisition_used_ids, list())
 	report_html += "<hr>"
 	report_html += "<i>[pick(opening)]</i><br><br>"
 	report_html += "<b>INDEXED SUBJECT</b><br>"
-	report_html += "Name: [H.real_name]<br>"
+	report_html += "Name: [H.get_unmasked_name()]<br>"
 	report_html += "Race: [H.dna?.species?.name]<br>"
 	report_html += "Sex: [capitalize(H.gender)]<br>"
 	var/static/list/job_aliases = list(

@@ -6,17 +6,22 @@
 /datum/supply_pack/rogue/ranged_weapons/tossbladeiron
 	name = "Tossblade Belt, Iron"
 	cost = 25
-	contains = list(/obj/item/storage/belt/rogue/leather/knifebelt/black/iron)
+	contains = list(/obj/item/storage/belt/rogue/leather/tossbelt/blade/black/iron)
 
 /datum/supply_pack/rogue/ranged_weapons/tossbladesteel
 	name = "Tossblade Belt, Steel"
 	cost = 45
-	contains = list(/obj/item/storage/belt/rogue/leather/knifebelt/black/steel)
+	contains = list(/obj/item/storage/belt/rogue/leather/tossbelt/blade/black/steel)
 
 /datum/supply_pack/rogue/ranged_weapons/javeliniron
 	name = "Javelins, Iron"
 	cost = 40 // 2 Iron Ingots
 	contains = list(/obj/item/quiver/javelin/iron)
+
+/datum/supply_pack/rogue/ranged_weapons/javelinbronze
+	name = "Javelins, Bronze"
+	cost = 40
+	contains = list(/obj/item/quiver/javelin/bronze)
 
 /datum/supply_pack/rogue/ranged_weapons/javelinsteel
 	name = "Javelins, Steel"
@@ -96,6 +101,11 @@
 	name = "Sling Bullets Pouch, Iron"
 	cost = 35 // 2 Iron Ingots
 	contains = list(/obj/item/quiver/sling/iron)
+
+/datum/supply_pack/rogue/ranged_weapons/slingbronze
+	name = "Sling Bullets Pouch, Bronze"
+	cost = 35
+	contains = list(/obj/item/quiver/sling/bronze)
 
 /datum/supply_pack/rogue/ranged_weapons/net
 	name = "Net"

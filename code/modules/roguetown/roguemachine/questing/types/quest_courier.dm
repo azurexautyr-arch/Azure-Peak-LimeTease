@@ -8,7 +8,6 @@
 	eligible_regions = list(
 		THREAT_REGION_AZURE_BASIN,
 		THREAT_REGION_AZURE_GROVE,
-		THREAT_REGION_TERRORBOG,
 	)
 	writ_type = WRIT_TYPE_CARRIAGE
 	var/list/target_delivery_locations = list(
@@ -61,8 +60,8 @@
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/jagdtrunk,
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/apfelweinheim,
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/gronnmead,
-			/obj/item/reagent_containers/glass/bottle/rogue/beer/avarrice,
-			/obj/item/reagent_containers/glass/bottle/rogue/beer/avarmead,
+			/obj/item/reagent_containers/glass/bottle/rogue/beer/aavnrrice,
+			/obj/item/reagent_containers/glass/bottle/rogue/beer/aavnrmead,
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/kgunlager,
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/kgunplum,
 			/obj/item/reagent_containers/glass/bottle/rogue/beer/baijiu,

@@ -107,6 +107,11 @@
 	stressadd = 4
 	desc = span_red("YUCK!")
 
+/datum/stressevent/took_altar_offering
+	timer = 20 MINUTES
+	stressadd = 10
+	desc = span_boldred("I have stolen from the Ten's altar! The gods frown upon me.")
+
 /datum/stressevent/psycurse
 	timer = 5 MINUTES
 	stressadd = 5
@@ -461,7 +466,7 @@
 
 /datum/stressevent/fermented_crab_bad
 	stressadd = 2
-	desc = span_red("That fermented crab was truly rancid, abhorrent and disgusting.")
+	desc = span_red("That fermented crab was truly rancid, abhorrent, and disgusting.")
 	timer = 3 MINUTES
 
 /datum/stressevent/vampiric_reality

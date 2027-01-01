@@ -8,6 +8,7 @@
 	// Elven quickness, and hardier than the light role assumes since they raid rather than skirmish.
 	stat_modifiers = list("speed" = 1, "constitution" = 2)
 	melee = SKILL_LEVEL_EXPERT
+	magic = SKILL_LEVEL_EXPERT
 	brawl = SKILL_LEVEL_EXPERT
 	survival = SKILL_LEVEL_APPRENTICE
 
@@ -36,7 +37,7 @@
 	job = "Drow Scourge"
 	statpack = /datum/npc_statpack/light/t4
 	traits = list(TRAIT_BADTRAINER)
-	skills = list(/datum/skill/combat/whipsflails = SKILL_LEVEL_MASTER)
+	skills = list(/datum/skill/combat/whipsflails = SKILL_LEVEL_EXPERT)
 	loadouts = list(
 		/datum/npc_loadout/armor/light/drow,
 		/datum/npc_loadout/kit/drow_flavor/scourge,
@@ -47,7 +48,7 @@
 	name = "Drow Drider"
 	job = "Drow Drider"
 	statpack = /datum/npc_statpack/light/t4
-	stat_modifiers = list("strength" = 3, "speed" = 2, "constitution" = 7)
+	stat_modifiers = list("strength" = 3, "constitution" = 2)
 	traits = list(TRAIT_BADTRAINER)
 	skills = list(/datum/skill/misc/climbing = SKILL_LEVEL_MASTER)
 	taur_type = /obj/item/bodypart/taur/spider/drider
@@ -58,12 +59,58 @@
 		/datum/npc_loadout/weapon/drow_drider,
 	)
 
+/datum/npc_archetype/drow/caster
+	abstract_type = /datum/npc_archetype/drow/caster
+	threat_point = THREAT_DANGEROUS + THREAT_CASTER_PREMIUM
+	statpack = /datum/npc_statpack/caster/t1
+	armor_training = ARMOR_CLASS_LIGHT
+	ai_controller = /datum/ai_controller/human_npc/caster
+
+/datum/npc_archetype/drow/caster/mixed
+	name = "Drow Mage"
+	variants = list(
+		/datum/npc_archetype/drow/caster/telomancer = 1,
+		/datum/npc_archetype/drow/caster/geomancer = 1,
+	)
+
+/datum/npc_archetype/drow/caster/telomancer
+	name = "Drow Telomancer"
+	job = "Drow Telomancer"
+	loadouts = list(
+		/datum/npc_loadout/kit/caster/telomancer,
+		/datum/npc_loadout/armor/light/drow,
+		/datum/npc_loadout/kit/drow_flavor,
+	)
+
+/datum/npc_archetype/drow/caster/geomancer
+	name = "Drow Geomancer"
+	job = "Drow Geomancer"
+	loadouts = list(
+		/datum/npc_loadout/kit/caster/geomancer,
+		/datum/npc_loadout/armor/light/drow,
+		/datum/npc_loadout/kit/drow_flavor,
+	)
+
+/datum/npc_archetype/drow/spellblade
+	name = "Drow Spellblade"
+	job = "Drow Spellblade"
+	threat_point = THREAT_DANGEROUS + THREAT_CASTER_PREMIUM + THREAT_SPELLBLADE_PREMIUM
+	statpack = /datum/npc_statpack/spellblade/t2
+	armor_training = ARMOR_CLASS_LIGHT
+	loadouts = list(
+		/datum/npc_loadout/kit/spellblade/blade/drow,
+		/datum/npc_loadout/armor/light/drow,
+		/datum/npc_loadout/kit/drow_flavor,
+	)
+	ai_controller = /datum/ai_controller/human_npc/caster/melee
+
 //** ARMOR **//
 
 /datum/npc_loadout/armor/light/drow
-	armor = /obj/item/clothing/suit/roguetown/armor/leather/heavy/shadowvest/drowraider
-	shirt = /obj/item/clothing/suit/roguetown/shirt/shadowshirt/elflock/drowraider
-	pants = /obj/item/clothing/under/roguetown/heavy_leather_pants/shadowpants/drowraider
+	custom_fit_slots = list("armor", "shirt", "pants")
+	armor = /obj/item/clothing/suit/roguetown/armor/leather/heavy/shadowvest
+	shirt = /obj/item/clothing/suit/roguetown/shirt/shadowshirt/elflock
+	pants = /obj/item/clothing/under/roguetown/heavy_leather_pants/shadowpants
 	gloves = /obj/item/clothing/gloves/roguetown/fingerless/shadowgloves/elflock
 	wrists = /obj/item/clothing/wrists/roguetown/bracers/leather/heavy
 	shoes = /obj/item/clothing/shoes/roguetown/boots/leather/reinforced
@@ -128,6 +175,14 @@
 
 /datum/npc_loadout/weapon/drow_scourge
 	r_hand = /obj/item/rogueweapon/whip/spiderwhip
+	beltl = /obj/item/rogueweapon/huntingknife/idagger/steel/elvish
+	beltr = /obj/item/flashlight/flare/torch/lantern/prelit
+	backl = /obj/item/storage/backpack/rogue/satchel/black
+	backpack_contents = list(
+		/obj/item/reagent_containers/glass/bottle/waterskin/water,
+		/obj/item/reagent_containers/glass/bottle/alchemical/healthpot,
+		/obj/item/natural/whetstone,
+	)
 
 /datum/npc_loadout/weapon/drow_drider
 	traits = list(TRAIT_DUALWIELDER)

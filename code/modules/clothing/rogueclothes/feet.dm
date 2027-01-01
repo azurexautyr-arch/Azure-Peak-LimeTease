@@ -37,7 +37,7 @@
 	max_integrity = 80
 	sewrepair = TRUE
 	salvage_amount = 1
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_result = /obj/item/natural/hide/cured
 	bootknife = TRUE
 
@@ -91,7 +91,7 @@
 	icon_state = "nobleboots"
 	item_state = "nobleboots"
 	sewrepair = TRUE
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_amount = 2
 	salvage_result = /obj/item/natural/hide/cured
 
@@ -215,9 +215,15 @@
 	icon_state = "leatherboots"
 	item_state = "leatherboots"
 	sewrepair = TRUE
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_amount = 1
 	salvage_result = /obj/item/natural/hide/cured
+
+/obj/item/clothing/shoes/roguetown/boots/leather/thigh
+	name = "leather thighboots"
+	desc = "Fancy leather boots that run all the way up to the thigh."
+	icon_state = "thighboot"
+	item_state = "thighboot"
 
 /obj/item/clothing/shoes/roguetown/boots/leather/ComponentInitialize()
 	.=..()
@@ -238,6 +244,11 @@
 	desc = "A pair of sturdy boots stitched together from cured leather. These are shorter than usual, made for casual wear and dueling."
 	icon_state = "albootsb"
 	item_state = "albootsb"
+
+// For NPC usage
+/obj/item/clothing/shoes/roguetown/boots/leather/reinforced/shoddy
+	name = "shoddy hardened leather boots"
+	max_integrity = 75
 
 /obj/item/clothing/shoes/roguetown/boots/otavan
 	name = "otavan leather boots"
@@ -298,8 +309,11 @@
 	loadoutize()
 
 /obj/item/clothing/shoes/roguetown/boots/armor/dwarven
-	name = "grudgebearer dwarven boots"
-	desc = "Clatters mightily."
+	name = "isenban dwarven boots"
+	desc = "A pair of stout plate boots, perhaps two-thirds the length at the sole of any \
+	such footwear designed for a humen. It is heavily padded on the interior for the wearer's \
+	comfort; no self-respecting dwarf abides blisters while travelling through the mountains, \
+	nor risks abandoning their plate while on the march."
 	icon = 'icons/roguetown/clothing/special/race_armor.dmi'
 	mob_overlay_icon = 'icons/roguetown/clothing/special/onmob/race_armor.dmi'
 	allowed_race = list(/datum/species/dwarf, /datum/species/dwarf/mountain)
@@ -460,13 +474,14 @@
 	icon_state = "graggarplateboots"
 	smeltresult = /obj/item/ingot/component/graggar
 	unenchantable = TRUE
+	no_loot_taint = TRUE //heretic stuff, in case it somehow ends up on a skele/NPC or w/e
 
 /obj/item/clothing/shoes/roguetown/boots/armor/graggar/Initialize(mapload)
 	. = ..()
 	AddComponent(/datum/component/cursed_item, TRAIT_HORDE, "ARMOR", "RENDERED ASUNDER")
 
 /obj/item/clothing/shoes/roguetown/boots/armor/graggar/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_GRAGGAR_ARMOR)
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_GRAGGAR_ARMOR))
 
 /obj/item/clothing/shoes/roguetown/boots/armor/matthios
 	max_integrity = ARMOR_INT_SIDE_ANTAG
@@ -476,9 +491,10 @@
 	armor = ARMOR_PLATE_BSTEEL
 	smeltresult = /obj/item/ingot/component/matthios
 	unenchantable = TRUE
+	no_loot_taint = TRUE //heretic stuff, in case it somehow ends up on a skele/NPC or w/e
 
 /obj/item/clothing/shoes/roguetown/boots/armor/matthios/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_MATTHIOS_ARMOR)
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_MATTHIOS_ARMOR))
 
 /obj/item/clothing/shoes/roguetown/boots/armor/matthios/Initialize(mapload)
 	. = ..()
@@ -501,13 +517,14 @@
 	armor_class = ARMOR_CLASS_MEDIUM
 	smeltresult = /obj/item/ingot/component/zizo
 	unenchantable = TRUE
+	no_loot_taint = TRUE //heretic stuff, in case it somehow ends up on a skele/NPC or w/e
 
 /obj/item/clothing/shoes/roguetown/boots/armor/zizo/Initialize(mapload)
 	. = ..()
 	AddComponent(/datum/component/cursed_item, TRAIT_CABAL, "ARMOR")
 
 /obj/item/clothing/shoes/roguetown/boots/armor/zizo/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_ZIZO_ARMOR)
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_ZIZO_ARMOR))
 
 /obj/item/clothing/shoes/roguetown/boots/armor/avantyne
 	name = "avantyne-threaded sabatons"
@@ -522,7 +539,7 @@
 	smeltresult = /obj/item/ingot/avantyne
 
 /obj/item/clothing/shoes/roguetown/boots/armor/avantyne/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_ZIZO_ARMOR)
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_ZIZO_ARMOR))
 
 /obj/item/clothing/shoes/roguetown/boots/armor/baotha
 	name = "saccharine heels"
@@ -533,6 +550,7 @@
 	max_integrity = ARMOR_INT_SIDE_ANTAG - 250
 	armor_class = ARMOR_CLASS_LIGHT
 	smeltresult = /obj/item/ingot/component/baotha
+	no_loot_taint = TRUE //heretic stuff, in case it somehow ends up on a skele/NPC or w/e
 
 /obj/item/clothing/shoes/roguetown/boots/armor/baotha/Initialize(mapload)
 	. = ..()
@@ -551,7 +569,7 @@
 	qdel(src)
 
 /obj/item/clothing/shoes/roguetown/boots/armor/baotha/get_examine_highlight_status()
-	return list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_BAOTHA_ARMOR)
+	return (..() || list(EXAMINEHIGHLIGHT_HERESYSEVERITY_ALARMING, HERESYDESC_BAOTHA_ARMOR))
 
 /obj/item/clothing/shoes/roguetown/boots/armor/iron
 	name = "iron plated boots"
@@ -581,7 +599,7 @@
 /obj/item/clothing/shoes/roguetown/boots/leather/reinforced/kazengun/attack_right(mob/user)
 	..()
 	if(!picked)
-		var/choice = input(user, "Choose a color.", "Uniform colors") as anything in COLOR_MAP
+		var/choice = tgui_input_list(user, "Choose a color.", "Uniform colors", COLOR_MAP)
 		var/playerchoice = COLOR_MAP[choice]
 		picked = TRUE
 		detail_color = playerchoice
@@ -595,7 +613,7 @@
 /obj/item/clothing/shoes/roguetown/boots/leather/reinforced/kazengun/update_icon()
 	cut_overlays()
 	if(get_detail_tag())
-		var/mutable_appearance/pic = mutable_appearance(icon(icon, "[icon_state][detail_tag]"))
+		var/mutable_appearance/pic = mutable_appearance(icon, "[icon_state][detail_tag]")
 		pic.appearance_flags = RESET_COLOR
 		if(get_detail_color())
 			pic.color = get_detail_color()
@@ -616,7 +634,7 @@
 /obj/item/clothing/shoes/roguetown/jester/update_icon()
 	cut_overlays()
 	if(get_detail_tag())
-		var/mutable_appearance/pic = mutable_appearance(icon(icon, "[icon_state][detail_tag]"))
+		var/mutable_appearance/pic = mutable_appearance(icon, "[icon_state][detail_tag]")
 		pic.appearance_flags = RESET_COLOR
 		if(get_detail_color())
 			pic.color = get_detail_color()
@@ -647,7 +665,7 @@
 	item_state = "furlinedboots"
 	sewrepair = TRUE
 	max_integrity = 160
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_amount = 1
 	salvage_result = /obj/item/natural/fur
 
@@ -659,7 +677,7 @@
 	item_state = "furlinedanklets"
 	sewrepair = TRUE
 	is_barefoot = TRUE
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_amount = 1
 	salvage_result = /obj/item/natural/fur
 
@@ -671,7 +689,7 @@
 	item_state = "furlinedanklets"
 	is_barefoot = TRUE
 	sewrepair = TRUE
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 	salvage_amount = 2
 	salvage_result = /obj/item/natural/cloth
 
@@ -725,7 +743,7 @@
 /obj/item/clothing/shoes/roguetown/boots/armor/bare/attack_right(mob/user)
 	..()
 	if(!picked)
-		var/choice = input(user, "Choose a color.", "Sabaton colors") as null|anything in COLOR_MAP
+		var/choice = tgui_input_list(user, "Choose a color.", "Sabaton colors", null|COLOR_MAP)
 		if(!choice)
 			return
 		picked = TRUE
@@ -738,7 +756,7 @@
 /obj/item/clothing/shoes/roguetown/boots/armor/bare/update_icon()
 	cut_overlays()
 	if(get_detail_tag())
-		var/mutable_appearance/pic = mutable_appearance(icon(icon, "[icon_state][detail_tag]"))
+		var/mutable_appearance/pic = mutable_appearance(icon, "[icon_state][detail_tag]")
 		pic.appearance_flags = RESET_COLOR
 		if(get_detail_color())
 			pic.color = get_detail_color()
@@ -772,7 +790,7 @@
 	item_state = "anklets"
 	is_barefoot = TRUE
 	sewrepair = TRUE
-	armor = ARMOR_CLOTHING
+	armor = ARMOR_PADDED_BAD
 
 //kazen update
 /obj/item/clothing/shoes/roguetown/armor/rumaclan
@@ -891,7 +909,7 @@
 /obj/item/clothing/shoes/roguetown/courtphysician/female/update_icon()
 	cut_overlays()
 	if(get_detail_tag())
-		var/mutable_appearance/pic = mutable_appearance(icon(icon, "[icon_state][detail_tag]"))
+		var/mutable_appearance/pic = mutable_appearance(icon, "[icon_state][detail_tag]")
 		pic.appearance_flags = RESET_COLOR
 		if(get_detail_color())
 			pic.color = get_detail_color()

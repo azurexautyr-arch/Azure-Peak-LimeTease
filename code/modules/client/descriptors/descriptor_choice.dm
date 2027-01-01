@@ -4,12 +4,25 @@
 	var/default_descriptor
 	var/list/descriptors = list()
 
+/// Moves "None" and the custom descriptors to the top of the picker
+/datum/descriptor_choice/New()
+	. = ..()
+	var/list/top = list()
+	for(var/path in descriptors)
+		if(path == /datum/mob_descriptor/prominent/none || findtext("[path]", "/custom/"))
+			top += path
+	descriptors = top | descriptors
+
 /datum/descriptor_choice/proc/constant_ui_data()
 	return list(
 		"name" = name,
 		// json_encode(list(/datum)) == ["/datum"] just as we want
 		"descriptors" = descriptors
 	)
+
+/// The descriptor these preferences start with, null if it's picked at random
+/datum/descriptor_choice/proc/get_default_descriptor(datum/preferences/prefs)
+	return default_descriptor
 
 /datum/descriptor_choice/face
 	name = "Face"
@@ -226,6 +239,14 @@
 		/datum/mob_descriptor/stature/custom/ten,
 	)
 
+/datum/descriptor_choice/stature/get_default_descriptor(datum/preferences/prefs)
+	switch(prefs.pronouns)
+		if(SHE_HER)
+			return /datum/mob_descriptor/stature/woman
+		if(THEY_THEM, IT_ITS)
+			return /datum/mob_descriptor/stature/person
+	return default_descriptor
+
 /datum/descriptor_choice/voice
 	name = "Voice"
 	default_descriptor = /datum/mob_descriptor/voice/ordinary
@@ -298,7 +319,7 @@
 		/datum/mob_descriptor/scales/smooth,
 		/datum/mob_descriptor/scales/plated,
 		/datum/mob_descriptor/scales/peeling,
-		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/scales,
 	)
 
 /datum/descriptor_choice/fur
@@ -317,7 +338,7 @@
 		/datum/mob_descriptor/fur/velvety,
 		/datum/mob_descriptor/fur/dense,
 		/datum/mob_descriptor/fur/matted,
-		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/fur,
 	)
 
 /datum/descriptor_choice/feathers
@@ -328,7 +349,7 @@
 		/datum/mob_descriptor/feathers/frayed,
 		/datum/mob_descriptor/feathers/delicate,
 		/datum/mob_descriptor/feathers/soft,
-		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/feathers,
 	)
 
 /datum/descriptor_choice/chitin
@@ -337,7 +358,7 @@
 		/datum/mob_descriptor/chitin/smooth,
 		/datum/mob_descriptor/chitin/hard,
 		/datum/mob_descriptor/chitin/fine,
-		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/chitin,
 	)
 
 /datum/descriptor_choice/skin/rev
@@ -386,6 +407,10 @@
 		/datum/mob_descriptor/chitin/hard,
 		/datum/mob_descriptor/chitin/fine,
 		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/fur,
+		/datum/mob_descriptor/skin/custom/chitin,
+		/datum/mob_descriptor/skin/custom/feathers,
+		/datum/mob_descriptor/skin/custom/scales,
 	)
 
 /datum/descriptor_choice/height
@@ -524,6 +549,8 @@
 		/datum/mob_descriptor/feathers/delicate,
 		/datum/mob_descriptor/feathers/soft,
 		/datum/mob_descriptor/skin/custom/eight,
+		/datum/mob_descriptor/skin/custom/fur,
+		/datum/mob_descriptor/skin/custom/scales,
 	)
 
 #define PROMINENT_DESCRIPTORS \
@@ -599,12 +626,12 @@
 /datum/descriptor_choice/prominent_one
 	name = "Prominent #1"
 	default_descriptor = /datum/mob_descriptor/prominent/unkempt
-	descriptors = list(PROMINENT_DESCRIPTORS)
+	descriptors = list(/datum/mob_descriptor/prominent/none, PROMINENT_DESCRIPTORS)
 
 /datum/descriptor_choice/prominent_two
 	name = "Prominent #2"
 	default_descriptor = /datum/mob_descriptor/prominent/dim_look
-	descriptors = list(PROMINENT_DESCRIPTORS)
+	descriptors = list(/datum/mob_descriptor/prominent/none, PROMINENT_DESCRIPTORS)
 
 /datum/descriptor_choice/prominent_three
 	name = "Prominent #3"
@@ -619,12 +646,12 @@
 /datum/descriptor_choice/prominent_one_wild
 	name = "Prominent #1"
 	default_descriptor = /datum/mob_descriptor/prominent/unkempt
-	descriptors = list(PROMINENT_WILDKIN, PROMINENT_DESCRIPTORS)
+	descriptors = list(/datum/mob_descriptor/prominent/none, PROMINENT_WILDKIN, PROMINENT_DESCRIPTORS)
 
 /datum/descriptor_choice/prominent_two_wild
 	name = "Prominent #2"
 	default_descriptor = /datum/mob_descriptor/prominent/dim_look
-	descriptors = list(PROMINENT_WILDKIN, PROMINENT_DESCRIPTORS)
+	descriptors = list(/datum/mob_descriptor/prominent/none, PROMINENT_WILDKIN, PROMINENT_DESCRIPTORS)
 
 /datum/descriptor_choice/prominent_three_wild
 	name = "Prominent #3"

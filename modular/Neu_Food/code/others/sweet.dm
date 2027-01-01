@@ -30,17 +30,6 @@
 		eater.adjustToxLoss(5)
 	return ..()
 
-/obj/item/reagent_containers/food/snacks/chocolate/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/chocolatedry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
-
 /obj/item/reagent_containers/food/snacks/chocolate/slice
 	name = "quarter chocolate ingot"
 	desc = "An unbelievably decadent quarter of fudge, made with Etrusca's cocoa beans and Aavnr's saiga milk. A \
@@ -432,3 +421,17 @@
 	desc = "A decorative piece of sugarglass, meticulously fashioned to mimic a thriving tree. Deliciously natural!"
 	icon_state = "sugarstatuetree"
 	bitesize = 3
+
+/* .............	Murkling Jelly	................ */
+/obj/item/reagent_containers/food/snacks/rogue/murkling_jelly
+	name = "primordial jelly"
+	desc = "A translucent, sweet jelly said to return Murklings to their first hue. Just don't ask how it's made."
+	icon = 'modular/Neu_Food/icons/others/sweet.dmi'
+	icon_state = "oozejelly" //Placeholder coder sprite.
+	dish_type = DISH_SWEET|DISH_MEAT
+	bitesize = 1
+	tastes = list("goop" = 1)
+	list_reagents = list(
+		/datum/reagent/consumable/nutriment = 2,
+		/datum/reagent/consumable/murkling_color_restore = 1,
+	)

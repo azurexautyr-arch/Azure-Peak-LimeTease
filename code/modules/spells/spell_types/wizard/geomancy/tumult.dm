@@ -1,12 +1,12 @@
-#define TUMULT_MODE_ERUPT "erupt"
-#define TUMULT_MODE_CHARGE "charge"
+#define TUMULT_MODE_ERUPT 1
+#define TUMULT_MODE_CHARGE 2
 
 /datum/action/cooldown/spell/tumult
 	button_icon = 'icons/mob/actions/mage_geomancy.dmi'
 	name = "Tumult"
 	expose_caster_on_deflect = FALSE
 	desc = "Erupts stone from the ground, or become one yourself and bowls through your foes! switch mode with Shift-G.\n\
-	CAIRN erupts a cairn from a spot you choose, hitting those caught and leaving them Vulnerable, with more damage in the center. You are unharmed by the spell.\n\
+	CAIRN erupts a cairn from a spot you choose, hitting those caught, with more damage in the center.\n\
 	RAMSTAM turns you into a rolling boulders that hurtle to a marked destination, restricted to the cardinal and diagonal direction. You batter asides anyone in the way for a small amount of damage. If you hit a wall, you will burst out gravel around you, deals damage to it, and ricochet to the spot you came from. If you are riposted, it will halt and exposes you. If you rolls through a stone pillar, you will shatter it for gravel bursts that you are immune to. You cannot steer once begun."
 	button_icon_state = "cairn"
 	sound = 'sound/combat/hits/onstone/stonedeath.ogg'
@@ -41,17 +41,17 @@
 
 	displayed_damage = SPELL_DMG(40)
 
-	var/geo_mode = TUMULT_MODE_ERUPT
-	var/static/list/mode_labels = list(TUMULT_MODE_ERUPT = "CAIRN", TUMULT_MODE_CHARGE = "RAMSTAM")
+	impact_radius = 1
+	default_maptext_x = 5
+	modes = list(list("tag" = "CAIRN", "name" = "Cairn", "invocation" = "Surge, Terra!"), list("tag" = "RAM", "name" = "Ramstam", "invocation" = "Volve!"))
 	var/erupt_cooldown = 10 SECONDS
 	var/charge_cooldown = 12 SECONDS
 
-	var/telegraph_delay = TELEGRAPH_SKILLSHOT
+	var/telegraph_delay = TELEGRAPH_QUICK
 	var/erupt_direct = 40
 	var/erupt_aoe = 20
 	var/erupt_push = 1
 	var/pillar_integrity = 150
-	var/vuln_duration = 5 SECONDS
 
 	var/max_tiles = 7
 	var/telegraph_time = 3
@@ -70,38 +70,33 @@
 /datum/action/cooldown/spell/tumult/toggle_alt_mode(mob/user)
 	if(rolling)
 		return FALSE
-	geo_mode = (geo_mode == TUMULT_MODE_ERUPT) ? TUMULT_MODE_CHARGE : TUMULT_MODE_ERUPT
-	cooldown_time = (geo_mode == TUMULT_MODE_CHARGE) ? charge_cooldown : erupt_cooldown
-	invocations = list(geo_mode == TUMULT_MODE_ERUPT ? "Surge, Terra!" : "Volve!")
-	to_chat(user, span_notice("Tumult set to: [mode_labels[geo_mode]]."))
-	update_mode_maptext()
-	build_all_button_icons()
-	return TRUE
-
-/datum/action/cooldown/spell/tumult/proc/update_mode_maptext()
-	var/label = mode_labels[geo_mode]
-	for(var/datum/hud/hud as anything in viewers)
-		var/atom/movable/screen/movable/action_button/B = viewers[hud]
-		var/atom/movable/screen/arc_maptext_holder/holder
-		for(var/atom/movable/screen/arc_maptext_holder/existing in B.vis_contents)
-			holder = existing
-			break
-		if(!holder)
-			holder = new(B)
-			B.vis_contents.Add(holder)
-		holder.maptext = MAPTEXT(label)
-		holder.maptext_x = 5
-		holder.color = GLOW_COLOR_EARTHEN
+	. = ..()
+	cooldown_time = (current_mode == TUMULT_MODE_CHARGE) ? charge_cooldown : erupt_cooldown
 
 /datum/action/cooldown/spell/tumult/cast(atom/cast_on)
-	cooldown_time = (geo_mode == TUMULT_MODE_CHARGE) ? charge_cooldown : erupt_cooldown
+	cooldown_time = (current_mode == TUMULT_MODE_CHARGE) ? charge_cooldown : erupt_cooldown
 	. = ..()
 	var/mob/living/carbon/human/H = owner
 	if(!istype(H))
 		return FALSE
-	if(geo_mode == TUMULT_MODE_CHARGE)
+	if(current_mode == TUMULT_MODE_CHARGE)
 		return cast_charge(H, cast_on)
 	return cast_erupt(H, cast_on)
+
+/datum/action/cooldown/spell/tumult/proc/is_erupt_mode()
+	return current_mode == TUMULT_MODE_ERUPT
+
+/datum/action/cooldown/spell/tumult/proc/cairn_turfs(turf/center)
+	. = list()
+	for(var/turf/T in get_hear(impact_radius, center))
+		if(T && !T.GetComponent(/datum/component/active_evade))
+			. += T
+
+/datum/action/cooldown/spell/tumult/get_impact_turfs(atom/center)
+	var/turf/epicenter = get_turf(center)
+	if(!epicenter || !is_erupt_mode())
+		return list()
+	. = cairn_turfs(epicenter)
 
 /datum/action/cooldown/spell/tumult/proc/cast_erupt(mob/living/carbon/human/H, atom/cast_on)
 	var/turf/T = get_turf(cast_on)
@@ -122,7 +117,9 @@
 		if(S.density)
 			to_chat(H, span_warning("Something is already there!"))
 			return FALSE
-	new /obj/effect/temp_visual/telegraph/geomancy(T)
+	for(var/turf/affected as anything in cairn_turfs(T))
+		if(!affected.density)
+			new /obj/effect/temp_visual/telegraph/geomancy(affected, telegraph_delay)
 	playsound(T, 'sound/combat/hits/onstone/wallhit.ogg', 60, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(erupt_strike), T, H), telegraph_delay)
 	return TRUE
@@ -134,7 +131,7 @@
 	var/target_zone = caster.zone_selected || BODY_ZONE_CHEST
 
 	for(var/mob/living/victim in T.contents)
-		if(victim == caster || victim.stat == DEAD)
+		if(victim.stat == DEAD)
 			continue
 		if(victim.anti_magic_check())
 			victim.visible_message(span_warning("The erupting stone crumbles around [victim]!"))
@@ -144,33 +141,32 @@
 			victim.visible_message(span_warning("[victim] braces against the eruption!"))
 			continue
 		if(arcyne_strike(caster, victim, null, SPELL_DMG(erupt_direct), target_zone, BCLASS_BLUNT, \
-			spell_name = "Cairn", damage_type = BRUTE, skip_animation = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
+			spell_name = "Cairn", damage_type = BRUTE, skip_animation = TRUE, spell_aim = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
 			continue
-		victim.apply_status_effect(/datum/status_effect/debuff/vulnerable, vuln_duration)
 		to_chat(victim, span_userdanger("Stone erupts beneath me!"))
 		new /obj/effect/temp_visual/spell_impact(get_turf(victim), spell_color, spell_impact_intensity)
 		var/push_dir = get_dir(T, victim) || get_dir(caster, victim) || pick(GLOB.cardinals)
 		victim.safe_throw_at(get_ranged_target_turf(victim, push_dir, erupt_push), erupt_push, 1, caster, force = MOVE_FORCE_STRONG)
 
-	for(var/turf/affected in get_hear(1, T))
+	var/list/cairn = cairn_turfs(T)
+	for(var/turf/affected as anything in cairn)
 		if(affected == T)
 			continue
 		new /obj/effect/temp_visual/kinetic_blast(affected)
 		for(var/mob/living/victim in affected)
-			if(victim == caster || victim.stat == DEAD)
+			if(victim.stat == DEAD)
 				continue
 			if(victim.anti_magic_check())
 				continue
 			if(spell_guard_check(victim, TRUE))
 				continue
 			if(arcyne_strike(caster, victim, null, SPELL_DMG(erupt_aoe), target_zone, BCLASS_BLUNT, \
-				spell_name = "Cairn", damage_type = BRUTE, skip_animation = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
+				spell_name = "Cairn", damage_type = BRUTE, skip_animation = TRUE, spell_aim = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
 				continue
-			victim.apply_status_effect(/datum/status_effect/debuff/vulnerable, vuln_duration)
 			var/push_dir = get_dir(T, victim) || get_dir(caster, victim) || pick(GLOB.cardinals)
 			victim.safe_throw_at(get_ranged_target_turf(victim, push_dir, erupt_push), erupt_push, 1, caster, force = MOVE_FORCE_STRONG)
 
-	for(var/turf/struct_turf in get_hear(1, T))
+	for(var/turf/struct_turf as anything in cairn)
 		for(var/obj/structure/S in struct_turf)
 			S.take_damage(erupt_direct, BRUTE, "blunt", object_damage_multiplier = 2)
 
@@ -322,7 +318,7 @@
 		return
 	if(ishuman(L))
 		if(arcyne_strike(H, L, null, barrel_damage, H.zone_selected || BODY_ZONE_CHEST, BCLASS_BLUNT, \
-			spell_name = "Ramstam", damage_type = BRUTE, skip_animation = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
+			spell_name = "Ramstam", damage_type = BRUTE, skip_animation = TRUE, spell_aim = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
 			return
 	else
 		L.adjustBruteLoss(SPELL_DMG_VS(L, barrel_damage))

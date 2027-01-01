@@ -11,7 +11,7 @@
 			if(be_special_type in be_special)
 				be_special -= be_special_type
 			else
-				if(be_special_type in GLOB.special_roles_rogue)
+				if((be_special_type in GLOB.special_roles_rogue) && !is_banned_from(user.ckey, be_special_type))
 					be_special += be_special_type
 			return TRUE
 		// these are fine because the other one is in ui_act_character_creator and that's
@@ -45,6 +45,8 @@
 				PM = locate(/atom/movable/screen/plane_master/game_world_fov_hidden) in parent.screen
 				PM.backdrop(parent.mob)
 				PM = locate(/atom/movable/screen/plane_master/game_world_above) in parent.screen
+				PM.backdrop(parent.mob)
+				PM = locate(/atom/movable/screen/plane_master/canopy) in parent.screen
 				PM.backdrop(parent.mob)
 			return TRUE
 		if("windowflashing")

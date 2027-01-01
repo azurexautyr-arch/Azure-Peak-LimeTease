@@ -1,7 +1,7 @@
 /obj/projectile/bullet/reusable
 	name = "reusable bullet"
 	desc = ""
-	icon = 'icons/roguetown/weapons/ammo.dmi'
+	icon = 'icons/roguetown/weapons/ranged/ammo32.dmi'
 	ammo_type = /obj/item/ammo_casing/caseless
 	impact_effect_type = null
 	var/has_dropped = FALSE	//Flag to track if we've already dropped the ammo
@@ -18,11 +18,13 @@
 		dropped.forceMove(get_turf(src))
 	else	//Otherwise create it
 		var/turf/T = get_turf(src)
-		dropped = new ammo_type(T)
+		if(ammo_type)
+			dropped = new ammo_type(T)
 	return dropped
 
 /obj/projectile/bullet/reusable/on_hit()
-	dropped = new ammo_type(src)
+	if(ammo_type)
+		dropped = new ammo_type(src)
 	..()
 
 /obj/projectile/bullet/reusable/on_range()

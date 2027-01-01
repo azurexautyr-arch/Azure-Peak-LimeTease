@@ -35,7 +35,7 @@
 	detonate_sound = null
 	hit_sound = list('sound/misc/explode/incendiary (1).ogg','sound/misc/explode/incendiary (2).ogg')
 	var/scorch_stacks = 2
-	var/victim_slowdown = 2
+	var/victim_slowdown = 3 SECONDS
 
 /datum/action/cooldown/spell/telegraphed_strike/mob_ability/ground/meteor_storm/on_impact(mob/living/H, facing, atom/movable/visual)
 	if(!locked_turf)
@@ -49,7 +49,7 @@
 	if(scorch_stacks)
 		apply_scorch_stack(L, scorch_stacks)
 	if(victim_slowdown)
-		L.Slowdown(victim_slowdown)
+		L.apply_slowdown(victim_slowdown)
 
 /*
 */
@@ -140,6 +140,20 @@
 	npc_max_range = 9
 	use_chance = 70
 	damage_mult = 1.4
+
+/*
+*/
+/datum/action/cooldown/spell/projectile/spitfire/mob_ability
+	panel = null
+	retrigger_after_cooldown = FALSE
+	self_cast_possible = FALSE
+	invocations = list()
+	invocation_type = INVOCATION_NONE
+	primary_resource_type = SPELL_COST_NONE
+	spell_requirements = SPELL_REQUIRES_NO_ANTIMAGIC
+	associated_stat = null
+	weapon_cast_penalized = FALSE
+	hold_drain = 0
 
 /*
 */

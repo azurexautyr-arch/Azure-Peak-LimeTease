@@ -7,7 +7,7 @@
 	Strikes your aimed bodypart. Adaptable to intent: \
 		- Cut: 3x1 perpendicular line, multiple targets. (30/60 damage) \
 		- Stab: 3x1 forward line, pierces through enemies. (20/40 damage, LIGHT PENETRATION) \
-		- Blunt: All force focused on a single target. (45/90 damage)"
+		- Blunt / Chop: All force focused on a single target. (45/90 damage)"
 	button_icon = 'icons/mob/actions/classuniquespells/spellblade.dmi'
 	button_icon_state = "air_strike"
 	sound = 'sound/combat/wooshes/bladed/wooshsmall (1).ogg'
@@ -42,6 +42,9 @@
 	var/empowered_mult = 2
 	var/momentum_cost = 3
 
+/datum/action/cooldown/spell/air_strike/momentum_empower_threshold()
+	return momentum_cost
+
 /datum/action/cooldown/spell/air_strike/cast(atom/cast_on)
 	. = ..()
 	var/mob/living/carbon/human/H = owner
@@ -71,7 +74,7 @@
 	switch(blade_class)
 		if(BCLASS_STAB, BCLASS_PICK)
 			do_stab_strike(H, held_weapon, empowered, target_turf, facing)
-		if(BCLASS_BLUNT, BCLASS_SMASH)
+		if(BCLASS_BLUNT, BCLASS_SMASH, BCLASS_CHOP)
 			do_blunt_strike(H, held_weapon, empowered, target_turf)
 		else
 			do_cut_strike(H, held_weapon, empowered, target_turf, facing)
@@ -206,6 +209,30 @@
 		arcyne_strike(H, victim, weapon, damage, def_zone, BCLASS_BLUNT, spell_name = "Air Strike (Blunt)")
 	H.visible_message(span_danger("[H] slams [weapon.name] down, focusing all arcyne force into [victim]!"))
 
+/datum/action/cooldown/spell/air_strike/get_impact_turfs(atom/center)
+	var/turf/origin = get_turf(center)
+	var/mob/living/L = owner
+	if(!origin || !istype(L))
+		return list()
+	var/datum/intent/current_intent = L.a_intent
+	return strike_turfs(origin, get_dir(get_turf(L), origin) || L.dir, current_intent?.blade_class)
+
+/datum/action/cooldown/spell/air_strike/proc/strike_turfs(turf/origin, facing, blade_class)
+	switch(blade_class)
+		if(BCLASS_STAB, BCLASS_PICK)
+			return get_forward_line(origin, facing, 3)
+		if(BCLASS_BLUNT, BCLASS_SMASH, BCLASS_CHOP)
+			return list(origin)
+	return get_perpendicular_line(origin, facing)
+
+/datum/action/cooldown/spell/air_strike/proc/strike_damage(blade_class)
+	switch(blade_class)
+		if(BCLASS_STAB, BCLASS_PICK)
+			return stab_damage
+		if(BCLASS_BLUNT, BCLASS_SMASH, BCLASS_CHOP)
+			return blunt_damage
+	return cut_damage
+
 /datum/action/cooldown/spell/air_strike/proc/get_perpendicular_line(turf/center, facing)
 	var/list/turfs = list()
 	turfs += center
@@ -219,8 +246,8 @@
 		perp_dir2 = SOUTH
 	var/turf/left = get_step(center, perp_dir1)
 	var/turf/right = get_step(center, perp_dir2)
-	if(left) turfs += left
-	if(right) turfs += right
+	if(left && !left.GetComponent(/datum/component/active_evade)) turfs += left
+	if(right && !right.GetComponent(/datum/component/active_evade)) turfs += right
 	return turfs
 
 /datum/action/cooldown/spell/air_strike/proc/get_forward_line(turf/center, facing, length = 3)
@@ -235,6 +262,7 @@
 	return turfs
 
 /obj/effect/temp_visual/telegraph/air_strike
+	light_color = GLOW_COLOR_METAL
 	light_outer_range = 1
 	duration = 3
 

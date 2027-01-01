@@ -314,6 +314,16 @@
 		)
 	craftdiff = 1
 
+/datum/crafting_recipe/roguetown/survival/scrapsaw
+	name = "crude handsaw"
+	display_category = ITEM_CAT_TOOLS_FIELD
+	category = "Tools"
+	result = /obj/item/rogueweapon/handsaw/crude
+	reqs = list(
+		/obj/item/grown/log/tree/stick = 1,
+		/obj/item/natural/fibers = 2,
+		/obj/item/natural/whetstone = 3,
+		)
 
 /datum/crafting_recipe/roguetown/survival/woodclub
 	name = "wood club"
@@ -631,7 +641,7 @@
 	category = "Misc"
 	tools = list(/obj/item/needle)
 	result = list(/obj/item/tent_kit)
-	reqs = list(/obj/item/natural/cloth = 10, /obj/item/natural/fibers = 6, /obj/item/natural/silk = 6, /obj/item/grown/log/tree/stick = 10)
+	reqs = list(/obj/item/natural/cloth = 4, /obj/item/natural/fibers = 2, /obj/item/grown/log/tree/stick = 4)
 	craftdiff = 3
 
 /datum/crafting_recipe/roguetown/sewing/gerkit
@@ -640,7 +650,7 @@
 	category = "Misc"
 	tools = list(/obj/item/needle)
 	result = list(/obj/item/tent_kit/ger)
-	reqs = list(/obj/item/natural/cloth = 15, /obj/item/natural/fibers = 6, /obj/item/natural/silk = 6, /obj/item/grown/log/tree/stick = 15)
+	reqs = list(/obj/item/natural/cloth = 10, /obj/item/natural/fibers = 4, /obj/item/grown/log/tree/stick = 10)
 	craftdiff = 4
 
 /datum/crafting_recipe/roguetown/sewing/yurtkit
@@ -649,7 +659,7 @@
 	category = "Misc"
 	tools = list(/obj/item/needle)
 	result = list(/obj/item/tent_kit/yurt)
-	reqs = list(/obj/item/natural/cloth = 20, /obj/item/natural/fibers = 12, /obj/item/natural/silk = 12, /obj/item/grown/log/tree/stick = 20)
+	reqs = list(/obj/item/natural/cloth = 20, /obj/item/natural/fibers = 8, /obj/item/grown/log/tree/stick = 20)
 	craftdiff = 5
 
 /datum/crafting_recipe/roguetown/survival/mortar

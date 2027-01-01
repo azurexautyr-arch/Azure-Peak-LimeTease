@@ -14,10 +14,7 @@
 		if(entry)
 			continue
 		entry = new /datum/descriptor_entry()
-		if(choice.default_descriptor)
-			entry.set_values(choice_type, choice.default_descriptor)
-		else
-			entry.set_values(choice_type, pick(choice.descriptors))
+		entry.set_values(choice_type, choice.get_default_descriptor(src) || pick(choice.descriptors))
 		descriptor_entries += entry
 
 	for(var/datum/descriptor_entry/entry as anything in descriptor_entries)
@@ -25,10 +22,7 @@
 		if(!choice)
 			continue
 		if(entry.descriptor_type == null || !(entry.descriptor_type in choice.descriptors))
-			if(choice.default_descriptor)
-				entry.descriptor_type = choice.default_descriptor
-			else
-				entry.descriptor_type = pick(choice.descriptors)
+			entry.descriptor_type = choice.get_default_descriptor(src) || pick(choice.descriptors)
 	for(var/i in 1 to CUSTOM_DESCRIPTOR_AMOUNT)
 		if(length(custom_descriptors) < i)
 			custom_descriptors += new /datum/custom_descriptor_entry()
@@ -37,7 +31,7 @@
 	for(var/i in 1 to CUSTOM_DESCRIPTOR_AMOUNT)
 		var/datum/custom_descriptor_entry/custom_entry = custom_descriptors[i]
 		custom_entry.prefix_type = sanitize_integer(custom_entry.prefix_type, 1, CUSTOM_PREFIX_AMOUNT, CUSTOM_PREFIX_HAS_A)
-		custom_entry.content_text = sanitize_custom_descriptor_text(html_decode(custom_entry.content_text))
+		custom_entry.content_text = sanitize_custom_descriptor_text(UNLINT(html_decode(custom_entry.content_text)))
 
 /datum/preferences/proc/reset_descriptors()
 	descriptor_entries = list()
@@ -45,10 +39,7 @@
 	for(var/choice_type in pref_species.descriptor_choices)
 		var/datum/descriptor_choice/choice = DESCRIPTOR_CHOICE(choice_type)
 		var/datum/descriptor_entry/entry = new /datum/descriptor_entry()
-		if(choice.default_descriptor)
-			entry.set_values(choice_type, choice.default_descriptor)
-		else
-			entry.set_values(choice_type, pick(choice.descriptors))
+		entry.set_values(choice_type, choice.get_default_descriptor(src) || pick(choice.descriptors))
 		descriptor_entries += entry
 	for(var/i in 1 to CUSTOM_DESCRIPTOR_AMOUNT)
 		var/datum/custom_descriptor_entry/custom_entry = new /datum/custom_descriptor_entry()

@@ -49,6 +49,9 @@
 	if(get_dist(our_turf, scroll_turf) > prox_range)
 		return
 
+	if(!quest.may_trigger(scroll_turf))
+		return
+
 	// Pop every spawner this quest owns at once so the whole encounter materializes together.
 	quest.pop_all_spawners()
 
@@ -70,6 +73,8 @@
 		return
 	if(get_dist(our_turf, scroll_turf) > prox_range)
 		return
+	if(!quest.may_trigger(scroll_turf))
+		return
 	INVOKE_ASYNC(quest, TYPE_PROC_REF(/datum/quest/kill, check_arrival))
 
 /obj/effect/quest_spawn/proc/reveal_contained()
@@ -77,6 +82,9 @@
 		return
 
 	revealing = TRUE
+	begin_reveal()
+
+/obj/effect/quest_spawn/proc/begin_reveal()
 	new /obj/effect/temp_visual/contract_phantom(get_turf(src), contained_atom)
 	addtimer(CALLBACK(src, PROC_REF(finish_reveal)), QUEST_SPAWN_REVEAL_TIME)
 
@@ -102,18 +110,60 @@
 /obj/effect/quest_spawn/ex_act()
 	return
 
+/obj/effect/quest_spawn/item
+
+/obj/effect/quest_spawn/item/reveal_contained()
+	if(!contained_atom)
+		qdel(src)
+		return
+	var/image/I = image(icon = 'icons/effects/effects.dmi', loc = get_turf(src), icon_state = "hidden", layer = 18)
+	I.plane = 18
+	I.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	flick_overlay_view(I, 5 SECONDS)
+	contained_atom.forceMove(get_turf(src))
+	contained_atom = null
+	qdel(src)
+
 /obj/effect/quest_spawn/notorious
 	prox_range = NOTORIOUS_BOUNTY_PROX_RANGE
 
 /obj/effect/quest_spawn/notorious/reveal_contained()
 	if(!contained_atom || revealing)
 		return
-	if(isliving(contained_atom))
-		var/datum/component/quest_object/quest_component = GetComponent(/datum/component/quest_object)
-		var/datum/quest/kill/notorious_bounty/quest = quest_component?.quest_ref?.resolve()
-		if(istype(quest))
-			INVOKE_ASYNC(quest, TYPE_PROC_REF(/datum/quest/kill/notorious_bounty, offer_boss_control), contained_atom)
+	revealing = TRUE
+	var/datum/quest/kill/notorious_bounty/quest = get_notorious_quest()
+	if(!isliving(contained_atom) || !istype(quest))
+		begin_reveal()
+		return
+	INVOKE_ASYNC(quest, TYPE_PROC_REF(/datum/quest/kill/notorious_bounty, offer_boss_control))
+	await_takeover()
+
+// Stays sealed while the ghost poll runs, so nobody can strike or grab the body before its player arrives.
+/obj/effect/quest_spawn/notorious/proc/await_takeover()
+	var/datum/quest/kill/notorious_bounty/quest = get_notorious_quest()
+	if(istype(quest) && !quest.takeover_resolved && !quest.complete && !quest.failed)
+		addtimer(CALLBACK(src, PROC_REF(await_takeover)), 1 SECONDS)
+		return
+	begin_reveal()
+
+/obj/effect/quest_spawn/notorious/begin_reveal()
+	var/datum/quest/kill/notorious_bounty/quest = get_notorious_quest()
+	var/turf/arrival = istype(quest) ? quest.pick_arrival_turf() : null
+	if(arrival)
+		forceMove(arrival)
 	return ..()
+
+/obj/effect/quest_spawn/notorious/finish_reveal()
+	var/mob/living/arrival = isliving(contained_atom) ? contained_atom : null
+	. = ..()
+	if(!arrival?.client)
+		return
+	var/datum/component/notorious_combatant/combatant = arrival.GetComponent(/datum/component/notorious_combatant)
+	combatant?.arrival_repulse()
+
+/obj/effect/quest_spawn/notorious/proc/get_notorious_quest()
+	var/datum/component/quest_object/quest_component = GetComponent(/datum/component/quest_object)
+	return quest_component?.quest_ref?.resolve()
 
 /obj/effect/temp_visual/contract_phantom
 	name = "approaching threat"

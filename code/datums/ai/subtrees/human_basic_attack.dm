@@ -1,5 +1,6 @@
 #define HUMAN_NPC_WEAKPOINT_SCAN_CHANCE			15
 #define HUMAN_NPC_WEAKPOINT_CACHE_DURATION		(6 SECONDS)
+#define HUMAN_NPC_SUBZONE_WEAKPOINT_SKILL		SKILL_LEVEL_EXPERT
 #define HUMAN_NPC_ZONE_SWITCH_THRESHOLD_BASE			9
 #define HUMAN_NPC_ZONE_SWITCH_THRESHOLD_JOURNEYMAN	12
 #define HUMAN_NPC_ZONE_SWITCH_THRESHOLD_EXPERT		15
@@ -11,8 +12,14 @@
 
 #define HUMAN_NPC_INTENT_SWITCH_CHANCE			25
 
+#define HUMAN_NPC_ATTACK_INTENT_SWINGS_MIN		4
+#define HUMAN_NPC_ATTACK_INTENT_SWINGS_MAX		8
+#define HUMAN_NPC_ATTACK_INTENT_REEVAL_CHANCE	50
+#define HUMAN_NPC_PRIMARY_INTENT_WEIGHT			20
+#define HUMAN_NPC_OTHER_INTENT_WEIGHT			10
+#define HUMAN_NPC_INTENT_ARMOR_BLOCKED_MULT		0.15
+
 #define HUMAN_NPC_RMB_ATTEMPT_CHANCE			25
-#define HUMAN_NPC_MIN_INT_FOR_TACTICS		8
 
 #define HUMAN_NPC_FEINT_COOLDOWN				(30 SECONDS)
 #define HUMAN_NPC_FEINT_RECOVERY_MULT		1.6
@@ -28,13 +35,15 @@
 	end_planning = TRUE
 
 /datum/ai_planning_subtree/basic_melee_attack_subtree/human_npc/SelectBehaviors(datum/ai_controller/controller, delta_time)
+	if(controller.blackboard[BB_THROW_WINDUP_UNTIL])
+		return SUBTREE_RETURN_FINISH_PLANNING
 	var/mob/living/carbon/human/pawn = controller.pawn
 	if(istype(pawn))
 		// If we're disarmed and a weapon is reachable nearby, skip melee planning so find_weapon
 		// can run (it's the next subtree). Otherwise we'd just punch the target empty-handed forever.
-		if(!ai_npc_has_weapon(pawn))
+		if(!ai_npc_has_weapon(pawn) && !ai_npc_fights_unarmed(pawn) && !controller.blackboard[BB_CASTER_MELEE])
 			for(var/obj/item/rogueweapon/nearby_weapon in view(7, pawn))
-				if(!isturf(nearby_weapon.loc))
+				if(!isturf(nearby_weapon.loc) || !ai_is_melee_weapon(nearby_weapon))
 					continue
 				return
 	return ..()
@@ -58,23 +67,28 @@
 		var/obj/item/offhand = pawn.get_inactive_held_item()
 		if(isweapon(offhand) && !istype(offhand, /obj/item/rogueweapon/shield))
 			pawn.swap_hand()
+			npc_spend_input(pawn)
+		else if(!offhand && _draw_stowed(pawn, active = FALSE))
+			pawn.swap_hand()
 	else if(istype(held_item, /obj/item/gun))
-		if(controller.blackboard[BB_ARCHER_NPC_STASHED_WEAPON])
-			_restore_stashed_weapon(controller, pawn)
+		_restore_stashed_weapon(controller, pawn, draw_sidearm = TRUE)
+	else if(held_item?.flags_ai_inventory & AI_ITEM_THROWING)
+		if(!controller.blackboard[BB_HELD_CONSUMABLE])
+			_rearm(controller, pawn)
 	else if(!isweapon(held_item))
 		pawn.swap_hand()
+		if(isweapon(pawn.get_active_held_item()))
+			npc_spend_input(pawn)
 		if(pawn.belt)
 			for(var/slot in list(SLOT_BELT_R, SLOT_BELT_L))
 				if(!pawn.get_item_by_slot(slot) && pawn.equip_to_slot_if_possible(held_item, slot, disable_warning = TRUE, bypass_equip_delay_self = TRUE))
 					break
 
-	var/list/possible_intents = list()
-	for(var/datum/intent/intent as anything in pawn.possible_a_intents)
-		if(istype(intent, /datum/intent/unarmed/help) || istype(intent, /datum/intent/unarmed/shove) || istype(intent, /datum/intent/unarmed/grab))
-			continue
-		possible_intents |= intent
+	var/list/possible_intents = npc_attack_intents(pawn)
 	if(length(possible_intents))
-		pawn.a_intent = pick(possible_intents)
+		if(!(pawn.a_intent in possible_intents) || controller.blackboard[BB_HUMAN_NPC_SWINGS_TARGET] != target)
+			npc_select_intent(pawn, _pick_attack_intent(pawn, target, possible_intents))
+			controller.set_blackboard_key(BB_HUMAN_NPC_ATTACK_INTENT_SWINGS_LEFT, rand(HUMAN_NPC_ATTACK_INTENT_SWINGS_MIN, HUMAN_NPC_ATTACK_INTENT_SWINGS_MAX))
 		pawn.used_intent = pawn.a_intent
 
 	if(prob(HUMAN_NPC_WEAKPOINT_SCAN_CHANCE) && isliving(target))
@@ -89,41 +103,41 @@
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
 	var/obj/item/held_weapon = pawn.get_active_held_item()
-	if(!istype(held_weapon, /obj/item/rogueweapon) && !istype(held_weapon, /obj/item/gun))
-		for(var/obj/item/rogueweapon/candidate in range(1, pawn))
-			if(!isturf(candidate.loc))
-				continue
-			if(_draw_into_hand(pawn, candidate, active = TRUE))
-				held_weapon = candidate
-				break
+	if(!controller.blackboard[BB_HELD_CONSUMABLE] && !HAS_TRAIT(pawn, TRAIT_CHUNKYFINGERS) && !ai_npc_fights_unarmed(pawn) && !istype(held_weapon, /obj/item/gun) && (!isweapon(held_weapon) || (held_weapon.flags_ai_inventory & AI_ITEM_THROWING)))
+		_rearm(controller, pawn)
+	else if(!held_weapon && ai_npc_draws_unarmed_weapons(pawn))
+		_draw_stowed(pawn, skill = /datum/skill/combat/unarmed)
 
 	if(!td.can_attack(pawn, target))
 		AI_THINK(pawn, "ATTACK: can't attack [target] - td rejected")
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 	if(ismob(target) && target:stat == DEAD)
 		AI_THINK(pawn, "ATTACK: target [target] is dead")
+		SEND_SIGNAL(pawn, COMSIG_LIVING_NPC_BARK, NPC_BARK_TARGET_DOWN, target)
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
-	SEND_SIGNAL(pawn, COMSIG_MOB_TRY_BARK)
 	var/hiding_target = td.find_hidden_mobs(pawn, target)
 	controller.set_blackboard_key(hiding_location_key, hiding_target)
 
 	pawn.face_atom(target)
-	_choose_attack_zone(controller, pawn, target)
+	var/swing_ready = _swing_ready(pawn)
+	_choose_attack_zone(controller, pawn, target, swing_ready)
 
 	if(!pawn.CanReach(target, pawn.get_active_held_item()))
 		AI_THINK(pawn, "ATTACK: can't reach [target]")
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
-	if(pawn.STAINT >= HUMAN_NPC_MIN_INT_FOR_TACTICS)
+	if(pawn.npc_uses_tactics())
 		// Don't open with a special — need a few normal swings first
 		var/attacks_done = controller.blackboard[BB_HUMAN_NPC_SWINGS_TAKEN]
 		if(attacks_done >= 2 && _try_weapon_special(controller))
 			return AI_BEHAVIOR_DELAY
 
-	_update_combat_intent(controller, pawn, target)
+	if(swing_ready)
+		_update_attack_intent(controller, pawn, target)
+		_update_combat_intent(controller, pawn, target)
 	var/list/modifiers = list()
-	if(pawn.STAINT >= HUMAN_NPC_MIN_INT_FOR_TACTICS && AI_INT_SCALE_PROB(pawn, HUMAN_NPC_RMB_ATTEMPT_CHANCE))
+	if(pawn.npc_uses_tactics() && pawn.npc_tactic_prob(HUMAN_NPC_RMB_ATTEMPT_CHANCE))
 		#ifdef NPC_THINK_DEBUG
 		AI_THINK(pawn, "RMB: intent=[pawn.rmb_intent?.type] stam=[pawn.stamina]/[pawn.max_stamina]")
 		#endif
@@ -147,7 +161,12 @@
 	if(!swing_at)
 		return AI_BEHAVIOR_DELAY
 
+	if(HAS_TRAIT(pawn, TRAIT_DEADITE) && isliving(swing_at) && pawn.Adjacent(swing_at) && pawn.next_move <= world.time && !pawn.incapacitated() && pawn.do_deadite_attack(swing_at))
+		return AI_BEHAVIOR_DELAY
+
 	controller.ai_interact(swing_at, TRUE, TRUE, modifiers)
+	if(swing_ready)
+		SEND_SIGNAL(pawn, COMSIG_LIVING_NPC_BARK, _swing_bark(target), target)
 
 	if(pawn.next_click < world.time)
 		var/recovery_mult = modifiers[RIGHT_CLICK] ? HUMAN_NPC_FEINT_RECOVERY_MULT : 1.0
@@ -168,6 +187,104 @@
 	var/mob/living/carbon/human/pawn = controller.pawn
 	SEND_SIGNAL(pawn, COMSIG_COMBAT_TARGET_SET, FALSE)
 
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_swing_bark(mob/living/target)
+	if(!isliving(target))
+		return NPC_BARK_TAUNT
+	if(target.stat != CONSCIOUS)
+		return NPC_BARK_TARGET_DOWN
+	if(!(target.mobility_flags & MOBILITY_STAND) || target.has_status_effect(/datum/status_effect/debuff/exposed) || target.has_status_effect(/datum/status_effect/debuff/vulnerable))
+		return NPC_BARK_TARGET_STAGGERED
+	if(target.get_bleed_rate() >= NPC_BARK_BLEEDING_RATE)
+		return NPC_BARK_WOUNDED_TARGET
+	return NPC_BARK_TAUNT
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_swing_ready(mob/living/carbon/human/pawn)
+	var/swing_at = world.time + pawn.npc_reaction_time()
+	return swing_at > pawn.next_click && swing_at >= pawn.next_move
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_rearm(datum/ai_controller/controller, mob/living/carbon/human/pawn)
+	var/obj/item/held = pawn.get_active_held_item()
+	if(held?.flags_ai_inventory & AI_ITEM_THROWING)
+		var/datum/component/ai_inventory_manager/inv = controller.get_inventory()
+		if(inv?.stow_item(held))
+			npc_spend_input(pawn)
+		held = pawn.get_active_held_item()
+	if((!held || (held.flags_ai_inventory & AI_ITEM_THROWING)) && ai_is_melee_weapon(pawn.get_inactive_held_item()))
+		pawn.swap_hand()
+		npc_spend_input(pawn)
+		return
+	if(held)
+		return
+	if(_draw_stowed(pawn))
+		return
+	for(var/obj/item/rogueweapon/candidate in range(1, pawn))
+		if(!isturf(candidate.loc) || !ai_is_melee_weapon(candidate) || ai_ignores_ground_weapon(candidate))
+			continue
+		if(_draw_into_hand(pawn, candidate, active = TRUE))
+			return
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_draw_stowed(mob/living/carbon/human/pawn, active = TRUE, skill)
+	var/obj/item/stowed = ai_find_stowed_weapon(pawn, skill)
+	if(!stowed)
+		return FALSE
+	var/datum/component/holster/holster = isitem(stowed.loc) ? stowed.loc.GetComponent(/datum/component/holster) : null
+	if(!ai_draw_stowed_weapon(pawn, stowed, active))
+		return FALSE
+	npc_spend_input(pawn, pawn.npc_reaction_time() + (holster ? holster.sheathe_time : 0))
+	return TRUE
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_update_attack_intent(datum/ai_controller/controller, mob/living/carbon/human/pawn, atom/target)
+	var/swings_left = controller.blackboard[BB_HUMAN_NPC_ATTACK_INTENT_SWINGS_LEFT]
+	if(swings_left > 0)
+		controller.set_blackboard_key(BB_HUMAN_NPC_ATTACK_INTENT_SWINGS_LEFT, swings_left - 1)
+		return
+	controller.set_blackboard_key(BB_HUMAN_NPC_ATTACK_INTENT_SWINGS_LEFT, rand(HUMAN_NPC_ATTACK_INTENT_SWINGS_MIN, HUMAN_NPC_ATTACK_INTENT_SWINGS_MAX))
+	if(!pawn.npc_tactic_prob(HUMAN_NPC_ATTACK_INTENT_REEVAL_CHANCE))
+		return
+	var/list/possible_intents = npc_attack_intents(pawn)
+	if(length(possible_intents) < 2)
+		return
+	var/datum/intent/old_intent = pawn.a_intent
+	if(!npc_select_intent(pawn, _pick_attack_intent(pawn, target, possible_intents)))
+		return
+	AI_THINK(pawn, "INTENT: switched attack intent to [pawn.a_intent]")
+	var/obj/item/clothing/beaten_armor = _armor_switched_around(pawn, target, old_intent)
+	if(beaten_armor)
+		SEND_SIGNAL(pawn, COMSIG_LIVING_NPC_BARK, NPC_BARK_ARMOR_READ, target, pawn.a_intent.blade_class, beaten_armor)
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_armor_switched_around(mob/living/carbon/human/pawn, atom/target, datum/intent/old_intent)
+	if(!ishuman(target) || !old_intent)
+		return null
+	var/zone = pawn.zone_selected || BODY_ZONE_CHEST
+	if(!_intent_armor_blocked(old_intent, target, zone) || _intent_armor_blocked(pawn.a_intent, target, zone))
+		return null
+	var/mob/living/carbon/human/human_target = target
+	return human_target.get_best_worn_armor(zone, old_intent.item_d_type)
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_pick_attack_intent(mob/living/carbon/human/pawn, atom/target, list/possible_intents)
+	var/reads_armor = ishuman(target) && pawn.npc_uses_tactics() && pawn.get_wskill(pawn.get_active_held_item()) >= SKILL_LEVEL_NOVICE
+	var/zone = pawn.zone_selected || BODY_ZONE_CHEST
+	var/list/weighted = list()
+	for(var/datum/intent/intent as anything in possible_intents)
+		var/weight = (intent == possible_intents[1]) ? HUMAN_NPC_PRIMARY_INTENT_WEIGHT : HUMAN_NPC_OTHER_INTENT_WEIGHT
+		weight *= max(intent.damfactor, 0.1)
+		if(reads_armor && _intent_armor_blocked(intent, target, zone))
+			weight *= HUMAN_NPC_INTENT_ARMOR_BLOCKED_MULT
+		weighted[intent] = max(1, round(weight))
+	return pickweight(weighted)
+
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_intent_armor_blocked(datum/intent/intent, mob/living/carbon/human/target, zone)
+	var/d_type = intent.item_d_type
+	var/obj/item/clothing/worn = target.get_best_worn_armor(zone, d_type)
+	if(!worn)
+		return FALSE
+	var/tier = worn.armor.getRating(d_type)
+	if(tier <= 0)
+		return FALSE
+	if(d_type in ARMOR_DR_TYPES)
+		return TRUE
+	return intent.penfactor < tier
+
 /datum/ai_behavior/basic_melee_attack/human_npc/proc/_update_combat_intent(datum/ai_controller/controller, mob/living/carbon/human/pawn, mob/living/target)
 	var/attacks_left = controller.blackboard[BB_HUMAN_NPC_CURRENT_INTENT_ATTACKS_LEFT]
 
@@ -175,60 +292,61 @@
 		controller.set_blackboard_key(BB_HUMAN_NPC_CURRENT_INTENT_ATTACKS_LEFT, attacks_left - 1)
 		return
 
-	if(!AI_INT_SCALE_PROB(pawn, HUMAN_NPC_INTENT_SWITCH_CHANCE))
+	if(!pawn.npc_tactic_prob(HUMAN_NPC_INTENT_SWITCH_CHANCE))
 		return
 
 	var/skill_level = pawn.get_wskill(pawn.get_active_held_item())
 
 	var/list/weighted = list()
-	for(var/datum/rmb_intent/available in pawn.possible_rmb_intents)
-		if(istype(available, /datum/rmb_intent/feint))
-			weighted[available.type] = 15
-		else if(istype(available, /datum/rmb_intent/strong))
-			weighted[available.type] = 30
-		else if(istype(available, /datum/rmb_intent/swift))
-			weighted[available.type] = 15
-		else if(istype(available, /datum/rmb_intent/aimed))
-			weighted[available.type] = 5
-		else if(istype(available, /datum/rmb_intent/weak))
-			weighted[available.type] = 20
-		else if(istype(available, /datum/rmb_intent/riposte))
-			weighted[available.type] = 0
+	for(var/intent_type in pawn.possible_rmb_intents)
+		if(ispath(intent_type, /datum/rmb_intent/feint))
+			weighted[intent_type] = 15
+		else if(ispath(intent_type, /datum/rmb_intent/strong))
+			weighted[intent_type] = 30
+		else if(ispath(intent_type, /datum/rmb_intent/swift))
+			weighted[intent_type] = 15
+		else if(ispath(intent_type, /datum/rmb_intent/aimed))
+			weighted[intent_type] = 5
+		else if(ispath(intent_type, /datum/rmb_intent/riposte))
+			weighted[intent_type] = 0
 
 	if(!length(weighted))
 		return
 
 	if(skill_level >= SKILL_LEVEL_EXPERT)
-		if(weighted[/datum/rmb_intent/aimed])
+		if(/datum/rmb_intent/aimed in weighted)
 			weighted[/datum/rmb_intent/aimed] += 20
-		if(weighted[/datum/rmb_intent/swift])
+		if(/datum/rmb_intent/swift in weighted)
 			weighted[/datum/rmb_intent/swift] += 10
-		if(weighted[/datum/rmb_intent/riposte])
+		if(/datum/rmb_intent/riposte in weighted)
 			weighted[/datum/rmb_intent/riposte] += 10
 	else if(skill_level >= SKILL_LEVEL_JOURNEYMAN)
-		if(weighted[/datum/rmb_intent/aimed])
+		if(/datum/rmb_intent/aimed in weighted)
 			weighted[/datum/rmb_intent/aimed] += 10
-		if(weighted[/datum/rmb_intent/strong])
+		if(/datum/rmb_intent/strong in weighted)
 			weighted[/datum/rmb_intent/strong] += 10
-		if(weighted[/datum/rmb_intent/riposte])
+		if(/datum/rmb_intent/riposte in weighted)
 			weighted[/datum/rmb_intent/riposte] += 5
 
 	if(isliving(target))
 		var/mob/living/carbon/human/htarget = target
 		if(istype(htarget?.rmb_intent, /datum/rmb_intent/riposte) || istype(htarget?.rmb_intent, /datum/rmb_intent/guard))
-			if(weighted[/datum/rmb_intent/feint])
+			if(/datum/rmb_intent/feint in weighted)
 				weighted[/datum/rmb_intent/feint] += 30
 
+	for(var/intent_type in weighted)
+		if(!weighted[intent_type])
+			weighted -= intent_type
+
 	var/chosen_type = pickweight(weighted)
-	var/datum/rmb_intent/chosen = locate(chosen_type) in pawn.possible_rmb_intents
-	if(chosen)
-		pawn.rmb_intent = chosen
-		AI_THINK(pawn, "INTENT: picked [chosen.type]")
+	if(chosen_type)
+		pawn.swap_rmb_intent(type = chosen_type)
+		AI_THINK(pawn, "INTENT: picked [chosen_type]")
 
 	controller.set_blackboard_key(BB_HUMAN_NPC_CURRENT_INTENT_ATTACKS_LEFT, rand(3, 6))
 
 
-/datum/ai_behavior/basic_melee_attack/human_npc/proc/_choose_attack_zone(datum/ai_controller/controller, mob/living/carbon/human/pawn, mob/living/target)
+/datum/ai_behavior/basic_melee_attack/human_npc/proc/_choose_attack_zone(datum/ai_controller/controller, mob/living/carbon/human/pawn, mob/living/target, swing_ready = TRUE)
 	// Every path below is one swing, and the special opener doesn't care which zone we picked,
 	// so account for it once here instead of in each branch. Zeroing on a target change is what
 	// keeps "don't open with a special" meaning per fight rather than per mob lifetime.
@@ -236,7 +354,8 @@
 		controller.set_blackboard_key(BB_HUMAN_NPC_SWINGS_TARGET, target)
 		controller.set_blackboard_key(BB_HUMAN_NPC_SWINGS_TAKEN, 0)
 		controller.set_blackboard_key(BB_HUMAN_NPC_ZONE_COMMIT_COUNTER, 0)
-	controller.set_blackboard_key(BB_HUMAN_NPC_SWINGS_TAKEN, controller.blackboard[BB_HUMAN_NPC_SWINGS_TAKEN] + 1)
+	if(swing_ready)
+		controller.set_blackboard_key(BB_HUMAN_NPC_SWINGS_TAKEN, controller.blackboard[BB_HUMAN_NPC_SWINGS_TAKEN] + 1)
 
 	var/forced_zone = controller.blackboard[BB_FORCED_ATTACK_ZONE]
 	if(forced_zone)
@@ -251,6 +370,9 @@
 		// zone every attack, which is the whole reason a cached weakpoint looked like noise.
 		pawn.aimheight_change(wp[4])
 		AI_THINK(pawn, "ZONE: hitting cached weakpoint [wp[1]] (aim [wp[4]])")
+		return
+
+	if(!swing_ready)
 		return
 
 	var/skill_level = pawn.get_wskill(pawn.get_active_held_item())
@@ -334,7 +456,7 @@
 		var/next_eval = controller.blackboard[BB_HUMAN_NPC_SPECIAL_EVAL_AT]
 		if(next_eval && world.time < next_eval)
 			return FALSE
-		if(!AI_INT_SCALE_PROB(pawn, use_chance))
+		if(!pawn.npc_tactic_prob(use_chance))
 			controller.set_blackboard_key(BB_HUMAN_NPC_SPECIAL_EVAL_AT, world.time + HUMAN_NPC_SPECIAL_EVAL_INTERVAL)
 			return FALSE
 		AI_THINK(pawn, "SPECIAL: rolled [use_chance]% and passed")
@@ -345,7 +467,7 @@
 		return FALSE
 	if(!special.apply_cost(pawn))
 		return FALSE
-	SEND_SIGNAL(pawn, COMSIG_MOB_TRY_BARK, 100)
+	SEND_SIGNAL(pawn, COMSIG_LIVING_NPC_BARK, NPC_BARK_SPECIAL, target)
 	special.deploy(pawn, held_weapon, target)
 	controller.set_blackboard_key(BB_HUMAN_NPC_TECHNIQUE_CD, world.time + 3 SECONDS)
 	// AI penalty: re-stamp the special cooldown longer than the player baseline so NPCs
@@ -425,6 +547,7 @@ GLOBAL_LIST_INIT(npc_weakpoint_zone_weights, list(
 	var/list/wounded	= list()
 	var/list/exposed	= list()
 	var/list/soft		= list()
+	var/reads_subzones = skill_level >= HUMAN_NPC_SUBZONE_WEAKPOINT_SKILL
 
 	for(var/obj/item/bodypart/part in htarget.bodyparts)
 		if(!part)
@@ -434,7 +557,8 @@ GLOBAL_LIST_INIT(npc_weakpoint_zone_weights, list(
 		if(!wound_visible && skill_level >= SKILL_LEVEL_JOURNEYMAN && pawn.STAPER >= 10)
 			wound_visible = (part.brute_dam > 20 || part.burn_dam > 20)
 
-		for(var/zone in (GLOB.npc_weakpoint_subzones[part.body_zone] || list(part.body_zone)))
+		var/list/scan_zones = reads_subzones ? (GLOB.npc_weakpoint_subzones[part.body_zone] || list(part.body_zone)) : list(part.body_zone)
+		for(var/zone in scan_zones)
 			if(wound_visible)
 				wounded += zone
 
@@ -507,6 +631,7 @@ GLOBAL_LIST_INIT(npc_weakpoint_zone_weights, list(
 		target,
 		aimheight,
 	))
+	SEND_SIGNAL(pawn, COMSIG_LIVING_NPC_BARK, NPC_BARK_WEAKPOINT, target, chosen)
 
 
 /datum/ai_behavior/basic_melee_attack/human_npc/proc/_zone_to_aimheight(zone)
@@ -567,11 +692,17 @@ GLOBAL_LIST_INIT(npc_weakpoint_zone_weights, list(
 
 #undef HUMAN_NPC_WEAKPOINT_SCAN_CHANCE
 #undef HUMAN_NPC_WEAKPOINT_CACHE_DURATION
+#undef HUMAN_NPC_SUBZONE_WEAKPOINT_SKILL
 #undef HUMAN_NPC_WEAPON_SPECIAL_CHANCE
 #undef HUMAN_NPC_SPECIAL_EVAL_INTERVAL
 #undef HUMAN_NPC_INTENT_SWITCH_CHANCE
+#undef HUMAN_NPC_ATTACK_INTENT_SWINGS_MIN
+#undef HUMAN_NPC_ATTACK_INTENT_SWINGS_MAX
+#undef HUMAN_NPC_ATTACK_INTENT_REEVAL_CHANCE
+#undef HUMAN_NPC_PRIMARY_INTENT_WEIGHT
+#undef HUMAN_NPC_OTHER_INTENT_WEIGHT
+#undef HUMAN_NPC_INTENT_ARMOR_BLOCKED_MULT
 #undef HUMAN_NPC_RMB_ATTEMPT_CHANCE
-#undef HUMAN_NPC_MIN_INT_FOR_TACTICS
 #undef HUMAN_NPC_FEINT_COOLDOWN
 #undef HUMAN_NPC_CLICK_RECOVERY_JITTER_MIN
 #undef HUMAN_NPC_CLICK_RECOVERY_JITTER_MAX

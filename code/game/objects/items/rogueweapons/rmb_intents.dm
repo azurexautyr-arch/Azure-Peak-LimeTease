@@ -89,6 +89,7 @@
 	HT.interrupt_spell_channel()
 
 	HT.apply_status_effect(/datum/status_effect/debuff/baited)
+	SEND_SIGNAL(HT, COMSIG_LIVING_BAITED, HU)
 	HT.apply_status_effect(/datum/status_effect/debuff/exposed)
 	HT.apply_status_effect(/datum/status_effect/debuff/clickcd, 5 SECONDS)
 	if(HT.d_intent == INTENT_DODGE)
@@ -106,7 +107,7 @@
 	if(HT.bait_stacks <= 1)
 		HT.Immobilize(0.5 SECONDS)
 		HT.stamina_add(HT.max_stamina / fatiguemod)
-		HT.Slowdown(3)
+		HT.apply_slowdown(5 SECONDS)
 		HT.emote("huh")
 		HU.changeNext_move(0.1 SECONDS, override = TRUE)
 		to_chat(HU, span_notice("[HT.p_they(TRUE)] fell for my bait <b>perfectly</b>! One more!"))
@@ -147,8 +148,142 @@
 
 /datum/rmb_intent/swift
 	name = "swift"
-	desc = "Your attacks have less recovery time but are less accurate.\nDrains extra stamina from anyone dodging you, most of all while their dodge is fresh. Does not work with a HEAVY balanced weapon."
+	desc = "Your attacks have less recovery time but are less accurate.\nDrains extra stamina from anyone dodging you, most of all while their dodge is fresh. Does not work with a HEAVY balanced weapon.\n Right click will perform a <b>Juke</b>, dashing backwards or in a chosen direction if they meet dodge expert requirements. \n If they have Expert weapon skills and are not a mage / high divinity class, the juke will leave two defensive Marked tiles behind."
 	icon_state = "rmbswift"
+	adjacency = FALSE
+	prioritize_turfs = TRUE
+
+/datum/rmb_intent/swift/special_attack(mob/living/user, atom/target)
+	if(!ishuman(user) || user.IsImmobilized() || user.IsStun() || !(user.mobility_flags & MOBILITY_STAND) || user.stat == DEAD || user.grabbedby)
+		return
+
+	// Infinite blue = This would be without cost.
+	if(user.mind && user.mind.has_antag_datum(/datum/antagonist/skeleton))
+		return
+
+	if(user.has_status_effect(/datum/status_effect/debuff/markedstepcd))
+		return
+
+	var/mob/living/carbon/human/H = user
+
+	var/obj/item/rogueweapon/mainhand = H.get_active_held_item()
+	var/obj/item/rogueweapon/offhand = H.get_inactive_held_item()
+
+	if((mainhand && istype(mainhand, /obj/item/rogueweapon/shield)) || (offhand && istype(offhand, /obj/item/rogueweapon/shield)))
+		to_chat(user, span_warning("The shield encumbers me too much to perform this."))
+		return
+
+	var/dodge_variant = FALSE
+	if(H.check_dodge_skill(TRUE))
+		dodge_variant = TRUE
+
+	// Hyper-specific anti Heretic Wretch Spy check. I -really- don't think that class needs a noclip dash.
+	// Tentative, though!
+	if(H.devotion)
+		if(H.devotion.level >= CLERIC_T3 && dodge_variant)
+			dodge_variant = FALSE
+
+	var/turf/move_destination
+	var/turf/origin = get_turf(user)
+
+	if(dodge_variant)
+		var/turf/clicked_on = target
+		if(!isturf(target))
+			clicked_on = get_turf(target)
+		var/dest_dir = get_dir(origin, clicked_on)
+		move_destination = get_step(origin, dest_dir)
+		user.pass_flags |= PASSMOB	// if this works like this it'll be the best hackjob of my lyfe
+	else
+		move_destination = get_step(get_turf(user), turn(user.dir, 180))
+
+	if(!move_destination)
+		return
+
+	var/solid_obstacle
+	if(move_destination.density)
+		solid_obstacle = move_destination
+	else
+		for(var/obj/structure/S in move_destination.contents)
+			if(S && S.density)
+				solid_obstacle = S
+
+	// 1:1 taken from running into walls.
+	if(solid_obstacle)
+		H.do_jump_animation()
+		H.Immobilize(10)
+		H.apply_damage(15, BRUTE, "head", H.run_armor_check("head", "blunt", damage = 15))
+		H.toggle_rogmove_intent(MOVE_INTENT_WALK, TRUE)
+		playsound(src, "genblunt", 100, TRUE)
+		H.visible_message(span_warning("[H] steps into [solid_obstacle]!"), span_warning("I dash into [solid_obstacle]!"))
+		addtimer(CALLBACK(H, TYPE_PROC_REF(/mob/living/carbon/human, Knockdown), 10), 10)
+		if(H.client && !H.client.is_localhost())
+			H.apply_status_effect(/datum/status_effect/debuff/markedstepcd, 15 SECONDS)
+		return
+
+	// Incredibly hacky, but lets us control how fast we move.
+	// And works diagonally.
+	H.set_glide_size(12)
+	if(!H.fixedeye)
+		H.nodirchange = TRUE
+	H.Move(move_destination)
+	if(!user.has_status_effect(/datum/status_effect/buff/dagger_dash))
+		user.pass_flags &= ~PASSMOB // EDIT: (it worked)
+	if(!H.fixedeye)
+		H.nodirchange = FALSE
+
+	// Not really a balancing thing, just prevents odd jittering if the user keeps moving right after this.
+	// Dodge variant moves forwards, which doesn't have this problem (as much).
+	if(!dodge_variant)
+		H.Immobilize(0.2 SECONDS)
+
+	if((H.last_fatigued + 6) > world.time)
+		H.update_stamina(6)
+
+	// We pay 5% blue to get a boost in green regen. Tentative. Might
+	H.stamina = min((H.stamina - (H.max_stamina / 4)), 0)
+
+	var/simple_ver = FALSE
+	if(H.devotion)
+		if(H.devotion.level > CLERIC_T1)
+			simple_ver = TRUE
+
+	if(length(H.mind?.major_aspects))
+		simple_ver = TRUE
+
+	if(!simple_ver)
+		if(mainhand)
+			if((user.get_skill_level(mainhand?.associated_skill) < SKILL_LEVEL_EXPERT))
+				simple_ver = TRUE
+		if(offhand)
+			if((user.get_skill_level(offhand?.associated_skill) < SKILL_LEVEL_EXPERT))
+				simple_ver = TRUE
+
+		if(!offhand && !mainhand)
+			if(user.get_skill_level(/datum/skill/combat/unarmed) < SKILL_LEVEL_EXPERT)
+				simple_ver = TRUE
+
+	if(HAS_TRAIT(H, TRAIT_BATTLEMASTER))
+		simple_ver = FALSE
+
+	if(H.mind)
+		if(H.mind.has_spell(/datum/action/cooldown/spell/caedo) || H.mind.has_spell(/datum/action/cooldown/spell/azurean_phalanx) || H.mind.has_spell(/datum/action/cooldown/spell/telegraphed_strike/spellblade/shatter))
+			simple_ver = TRUE
+
+	if(H.client && !H.client.is_localhost())
+		H.apply_status_effect(/datum/status_effect/debuff/markedstepcd)
+
+	if(simple_ver)
+		H.energy_add(-(H.max_energy / 30)) // 3% of blue.
+		playsound(user, 'sound/combat/marked_step_simple.ogg', 100, TRUE)
+		return
+
+	H.energy_add(-(H.max_energy / 16.6)) // ~6% of blue.
+	playsound(user, 'sound/combat/marked_step_init.ogg', 100, TRUE)
+	if(!origin.GetComponent(/datum/component/active_evade))
+		origin.AddComponent(/datum/component/active_evade, user, (dodge_variant ? null : TRUE))
+	if(!move_destination.GetComponent(/datum/component/active_evade))
+		move_destination.AddComponent(/datum/component/active_evade, user)
+
 
 /datum/rmb_intent/special
 	name = "special"
@@ -157,7 +292,7 @@
 
 /datum/rmb_intent/feint
 	name = "feint"
-	desc = "(RMB WHILE IN COMBAT MODE) A deceptive half-attack with no follow-through, meant to force your opponent to open their guard. Will fail on targets that are relaxed and less alert."
+	desc = "(RMB WHILE IN COMBAT MODE) A deceptive half-attack with no follow-through, meant to force your opponent to open their guard. Will fail on targets that are relaxed and less alert. Feinting will cancel any yellow / red (Channelled) attacks while it is being charged from a caster and make them VULNERABLE, leaving you room to counterattack them."
 	icon_state = "rmbfeint"
 	var/feintdur = 7.5 SECONDS
 
@@ -192,28 +327,31 @@
 	perc += (user.STAINT - L.STAINT)*10	//but it's also mostly a mindgame
 	skill_factor = (ourskill - theirskill)/2
 
+	perc = CLAMP(perc, 10, 90) // guaranteed at least a 10% chance barring extenuations
+
 	var/special_msg
 	var/newcd = (FEINT_RCLICK_CD - user.get_tempo_bonus(TEMPO_TAG_RCLICK_CD_BONUS))
+	var/channel_broken = L.channeling_spell?.is_committed_channel()
 
-	if(L.has_status_effect(/datum/status_effect/debuff/exposed) || L.has_status_effect(/datum/status_effect/debuff/vulnerable))
-		perc = 0
+	if(channel_broken)
+		perc = 100
+	else
+		if(L.has_status_effect(/datum/status_effect/debuff/exposed) || L.has_status_effect(/datum/status_effect/debuff/vulnerable))
+			perc = 0
 
-	if(L.has_status_effect(/datum/status_effect/buff/weapon_binded))
-		perc = 0
-		special_msg = span_warning("They had my tricks figured out and are too aware!")
-		newcd = 10 SECONDS
+		if(L.has_status_effect(/datum/status_effect/buff/weapon_binded))
+			perc = 0
+			special_msg = span_warning("They had my tricks figured out and are too aware!")
+			newcd = 10 SECONDS
 
-	if(L.has_status_effect(/datum/status_effect/debuff/feinted))
-		perc = 0
-		special_msg = span_warning("Too soon! They were expecting it!")
+		if(L.has_status_effect(/datum/status_effect/debuff/feinted))
+			perc = 0
+			special_msg = span_warning("Too soon! They were expecting it!")
 
-	if(!L.can_see_cone(user) && L.mind && L.get_tempo_bonus(TEMPO_TAG_FEINTBAIT_FOV))
-		perc = 0
-		newcd = 5 SECONDS
-		special_msg = span_warning("They need to see me for me to feint them!")
-
-	if(perc)
-		perc = CLAMP(perc, 10, 90)
+		if(!L.can_see_cone(user) && L.mind && L.get_tempo_bonus(TEMPO_TAG_FEINTBAIT_FOV))
+			perc = 0
+			newcd = 5 SECONDS
+			special_msg = span_warning("They need to see me for me to feint them!")
 
 	if(L.has_status_effect(/datum/status_effect/buff/clash))
 		L.remove_status_effect(/datum/status_effect/buff/clash)
@@ -235,14 +373,13 @@
 
 	L.interrupt_spell_channel()
 
-
 	var/effect_to_apply = (L.mind ? /datum/status_effect/debuff/vulnerable : /datum/status_effect/debuff/exposed)
 
 	L.apply_status_effect(effect_to_apply, feintdur)
 	L.apply_status_effect(/datum/status_effect/debuff/clickcd, max(1.5 SECONDS + skill_factor, 2.5 SECONDS))
 	L.Immobilize(0.5 SECONDS)
 	L.stamina_add(L.stamina * 0.1)
-	L.Slowdown(2)
+	L.apply_slowdown(3 SECONDS)
 	if(L.d_intent == INTENT_DODGE)
 		L.changeNext_def(clamp(L.dodgetime + 3, 0, CLICK_CD_DODGE))
 		L.changeMaxDodge(-3)

@@ -13,11 +13,25 @@
 
 /turf/closed/basic
 	baseturfs = /turf/closed/basic
+	dynamic_lighting = FALSE
 
 /turf/closed/basic/New()//Do not convert to Initialize
 	SHOULD_CALL_PARENT(FALSE)
 	//This is used to optimize the map loader
 	return
+
+/turf/closed/basic/Initialize(mapload)
+	SHOULD_CALL_PARENT(FALSE)
+	flags_1 |= INITIALIZED_1
+	turf_integrity = max_integrity
+	opaque_atom_count = 1
+	return INITIALIZE_HINT_NORMAL
+
+/turf/closed/basic/update_sky_and_weather_states()
+	if(!outdoor_effect)
+		return
+	outdoor_effect.state = SKY_BLOCKED
+	outdoor_effect.weatherproof = TRUE
 
 /turf/closed/MouseDrop_T(atom/movable/O, mob/user)
 	. = ..()
@@ -262,7 +276,7 @@
 				var/stamina_cost_final = round((baseline_stamina_cost / climbing_skill), 1)
 				if(ismob(pulling))
 					user.pulling.forceMove(target)
-				var/climber_armor_class = climber.highest_ac_worn()
+				var/climber_armor_class = (ishuman(user) ? climber.highest_ac_worn() : ARMOR_CLASS_NONE)
 				var/hadflying = (user.movement_type & FLYING)
 				if((climber_armor_class <= ARMOR_CLASS_LIGHT) && !(ismob(pulling))) // if our armour is not light or none OR we are pulling someone we eat shit and die and can't climb vertically at all, except for 'vaulting' aka we got a sold turf we can walk on in front of us
 					user.movement_type |= FLYING

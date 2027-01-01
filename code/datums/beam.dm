@@ -90,6 +90,9 @@
 		QDEL_IN(src, time)
 
 /datum/beam/proc/Start()
+	if(!get_turf(origin) || !get_turf(target))
+		qdel(src)
+		return
 	visuals = new beam_type()
 	visuals.icon = icon
 	visuals.icon_state = icon_state
@@ -103,7 +106,8 @@
 	visuals.vand_update_appearance()
 	Draw()
 	RegisterSignals(origin, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING), PROC_REF(redrawing))
-	RegisterSignals(target, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING), PROC_REF(redrawing))
+	if(target != origin)
+		RegisterSignals(target, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING), PROC_REF(redrawing))
 
 /**
  * Triggered by signals set up when the beam is set up. If it's still sane to create a beam, it removes the old beam, creates a new one. Otherwise it kills the beam.
@@ -194,8 +198,15 @@
 			//Assign our single visual ebeam to each ebeam's vis_contents
 			//ends are cropped by a transparent box icon of length-N pixel size laid over the visuals obj
 			if(N+32>length) //went past the target, we draw a box of space to cut away from the beam sprite so the icon actually ends at the center of the target sprite
-				var/icon/II = new(icon, icon_state)
-				II.DrawBox(null,1,(length-N),32,32)
+				var/static/list/endcache = list()
+				var/endkey = "[icon]|[icon_state]|[length-N]"
+				var/icon/II = isfile(icon) ? endcache[endkey] : null
+				if(!II)
+					II = new(icon, icon_state)
+					II.DrawBox(null,1,(length-N),32,32)
+					II = fcopy_rsc(II)
+					if(isfile(icon))
+						endcache[endkey] = II
 				segment.icon = II
 				segment.color = beam_color
 			else

@@ -4,6 +4,7 @@
  * @license MIT
  */
 
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { createLogger } from 'tgui/logging';
 import { Tooltip } from 'tgui-core/components';
@@ -516,20 +517,24 @@ class ChatRenderer {
           const reactRoot = createRoot(childNode);
           if (DataComponent) {
             const interior = (
-              // eslint-disable-next-line react/no-danger
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: existing chat html
               <span dangerouslySetInnerHTML={oldHtml} />
             );
             const rendering = (
               <DataComponent {...outputProps}>{interior}</DataComponent>
             );
-            reactRoot.render(rendering);
+            flushSync(() => {
+              reactRoot.render(rendering);
+            });
           } else {
-            reactRoot.render(
-              <div>
-                -- invalid data component &apos;{targetName}&apos;; contact a
-                coder.
-              </div>,
-            );
+            flushSync(() => {
+              reactRoot.render(
+                <div>
+                  -- invalid data component &apos;{targetName}&apos;; contact a
+                  coder.
+                </div>,
+              );
+            });
           }
         }
 

@@ -62,12 +62,8 @@
 		to_chat(H, span_warning("I need somewhere to surge to!"))
 		return FALSE
 
-	var/list/full_path = getline(start, dest)
-
 	var/list/mobs_in_path = list()
-	for(var/turf/path_turf in full_path)
-		if(path_turf == start)
-			continue
+	for(var/turf/path_turf as anything in levin_path(start, dest))
 		for(var/mob/living/M in path_turf)
 			if(M != H && M.stat != DEAD)
 				mobs_in_path += M
@@ -93,10 +89,24 @@
 
 	return TRUE
 
+/datum/action/cooldown/spell/levinstroke/get_impact_turfs(atom/center)
+	var/turf/start = get_turf(owner)
+	var/turf/dest = isliving(center) ? find_landing_turf(owner, center) : get_turf(center)
+	if(!start || !dest || dest.z != start.z)
+		return list()
+	dest = arcyne_find_max_blink_dest(owner, dest, max_range)
+	if(!dest)
+		return list()
+	return levin_path(start, dest)
+
+/datum/action/cooldown/spell/levinstroke/proc/levin_path(turf/start, turf/dest)
+	. = getline(start, dest)
+	. -= start
+
 /datum/action/cooldown/spell/levinstroke/proc/find_landing_turf(mob/living/user, mob/living/target_mob)
 	var/approach_dir = get_dir(user, target_mob)
 	var/turf/far_side = get_step(target_mob, approach_dir)
-	if(far_side && !far_side.density && !istransparentturf(far_side) && isfloorturf(far_side))
+	if(far_side && !far_side.density && !istransparentturf(far_side) && isfloorturf(far_side) && !far_side.GetComponent(/datum/component/active_evade))
 		return far_side
 	return get_turf(target_mob)
 
@@ -116,10 +126,10 @@
 		if(ishuman(victim))
 			if(arcyne_strike(user, victim, null, strike_damage, def_zone, BCLASS_BURN, \
 				spell_name = "Levinstroke", damage_type = BURN, \
-				skip_animation = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
+				skip_animation = TRUE, spell_aim = TRUE, SPELL_STRIKE_SCALING) == ARCYNE_STRIKE_WARDED)
 				continue
 		else
-			victim.electrocute_act(strike_damage, src, 1, SHOCK_NOSTUN)
+			victim.electrocute_act(SPELL_DMG_VS(victim, strike_damage), src, 1, SHOCK_NOSTUN)
 		victim.electrocute_act(0, src, 1, SHOCK_NOSTUN|SHOCK_VISUAL_ONLY)
 		new /obj/effect/temp_visual/spell_impact(get_turf(victim), spell_color, spell_impact_intensity)
 

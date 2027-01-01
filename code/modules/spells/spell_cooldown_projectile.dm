@@ -15,6 +15,7 @@
 	self_cast_possible = FALSE
 	spell_requirements = SPELL_REQUIRES_NO_ANTIMAGIC
 	allow_cross_z = TRUE // Projectiles may cross Z-levels, normally.
+	is_ranged_attack = TRUE
 
 	/// What projectile we create when we shoot our spell.
 	var/obj/projectile/projectile_type = /obj/projectile/magic/teleport
@@ -41,14 +42,17 @@
 	. = ..()
 	if(!. || !npc_controlled() || !isliving(owner))
 		return .
-	var/mob/living/shooter = owner
-	for(var/turf/T in getline(shooter, target))
-		for(var/mob/living/blocker in T)
-			if(blocker == shooter || blocker == target)
-				continue
-			if(shooter.faction_check_mob(blocker))
-				return FALSE
-	return TRUE
+	if(npc_line_obstructed(target))
+		return FALSE
+	return !npc_line_blocked(target) || npc_can_fire_past_allies()
+
+/datum/action/cooldown/spell/projectile/proc/npc_can_fire_past_allies()
+	return !!projectile_type_arc
+
+/datum/action/cooldown/spell/projectile/npc_cast_target(atom/target)
+	if(projectile_type_arc)
+		arc_mode = npc_line_blocked(target)
+	return target
 
 /datum/action/cooldown/spell/projectile/ai_commit_time()
 	return charge_required ? charge_time : 0
@@ -65,17 +69,25 @@
 		target = get_ranged_target_turf(owner, aim_dir, cast_range)
 	else if(aim_locked_turf && isliving(owner))
 		var/mob/living/caster = owner
-		var/obj/projectile/active_type = (arc_mode && projectile_type_arc) ? projectile_type_arc : projectile_type
-		target = caster.get_ranged_lead_turf(target, aim_locked_turf, initial(active_type.speed), caster.STAINT) || target
+		var/obj/projectile/active_type = active_projectile_type()
+		var/datum/npc_tactics/tactics = caster.get_npc_tactics()
+		target = caster.get_ranged_lead_turf(target, aim_locked_turf, initial(active_type.speed), caster.STAINT, tactics.spell_aim_error) || target
 
 	fire_projectile(target)
 	aim_locked_turf = null
 	return TRUE
 
+/datum/action/cooldown/spell/projectile/proc/active_projectile_type()
+	return (arc_mode && projectile_type_arc) ? projectile_type_arc : projectile_type
+
+/datum/action/cooldown/spell/projectile/can_cast_cross_z()
+	var/obj/projectile/active_type = active_projectile_type()
+	return ..() && initial(active_type.arcshot)
+
 /// Fire the projectile(s) at the target.
 /datum/action/cooldown/spell/projectile/proc/fire_projectile(atom/target)
 	for(var/i in 1 to projectiles_per_fire)
-		var/active_type = (arc_mode && projectile_type_arc) ? projectile_type_arc : projectile_type
+		var/active_type = active_projectile_type()
 		var/obj/projectile/to_fire = new active_type(owner.loc)
 		ready_projectile(to_fire, target, owner, i)
 		to_fire.fire()
@@ -98,11 +110,6 @@
 	if(isliving(user))
 		var/mob/living/L = user
 		L.apply_spell_accuracy(to_fire)
-
-	// Apply attunement glow if the caster is holding a spell implement
-	if(attunement_school && ishuman(user))
-		var/obj/item/rogueweapon/best_implement = get_held_implement(user)
-		best_implement?.attune_implement(spell_color, attunement_school)
 
 	to_fire.preparePixelProjectile(target, user)
 
@@ -145,6 +152,8 @@
 			arc_holder.maptext = null
 
 /datum/action/cooldown/spell/projectile/get_spell_statistics(mob/living/user)
+	if(LAZYLEN(modes) && modes[current_mode]["ground"])
+		return ..(user)
 	var/list/stats = ..(user)
 	// Replace cast range with projectile range
 	for(var/i in stats)
@@ -157,10 +166,23 @@
 	// Auto-display projectile damage
 	var/proj_damage = initial(projectile_type.damage)
 	if(proj_damage > 0)
-		if(projectiles_per_fire > 1)
+		var/follow_damage = initial(projectile_type.reduced_damage)
+		if(projectiles_per_fire > 1 && follow_damage)
+			stats += span_info("Damage: [proj_damage], then [follow_damage] x[projectiles_per_fire - 1]")
+		else if(projectiles_per_fire > 1)
 			stats += span_info("Damage: [proj_damage] x[projectiles_per_fire]")
 		else
 			stats += span_info("Damage: [proj_damage]")
 	if(projectile_type_arc)
 		stats += span_info("Arc Mode (toggle with Shift+G): lobs the shot across elevations - aim at a target a level above or below, or at an opening over them.")
 	return stats
+
+/datum/action/cooldown/spell/projectile/apply_mode()
+	..()
+	if(!LAZYLEN(modes))
+		return
+	var/list/mode = modes[current_mode]
+	projectile_type = (mode["proj"] || projectile_type)
+	projectile_type_arc = (mode["proj_arc"] || projectile_type_arc)
+	projectiles_per_fire = (("per_fire" in mode) ? mode["per_fire"] : projectiles_per_fire)
+	arc_mode = (("arc" in mode) ? mode["arc"] : arc_mode)

@@ -48,6 +48,7 @@
 		R.force = R.force + int_scaling
 		R.throwforce = R.throwforce + int_scaling * 2
 		R.name = "aetherknife +[int_scaling]"
+		R.update_force_dynamic()
 	user.put_in_hands(R)
 	src.conjured_knife = R
 	return TRUE
@@ -61,7 +62,7 @@
 /obj/item/rogueweapon/huntingknife/throwingknife/aetherknife
 	name = "aetherknife"
 	desc = "A knife formed out of congealed magickal energies. Makes for a very deadly melee and throwing weapon."
-	icon_state = "throw_knifecorrupt"
+	icon_state = "aetherknife"
 	force = 15
 	throwforce = 20
 	wdefense = 3

@@ -13,17 +13,6 @@
 	. = ..()
 	. += span_info("Ash can be used as fertilizer, in order to improve a crop's health. To do so, left-click the crop or its soil while holding the ash.")
 
-/obj/item/natural/ash/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/survival/boat,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
-
 /obj/item/natural/ash/Crossed(mob/living/L)
 	. = ..()
 	if(istype(L))
@@ -33,6 +22,9 @@
 		if(L.m_intent == MOVE_INTENT_RUN)
 			prob2break = 100
 		if(prob(prob2break))
+			if(world.time >= L.mob_timers[MT_CRUSHED_UNDERFOOT] + 30 SECONDS)
+				L.mob_timers[MT_CRUSHED_UNDERFOOT] = world.time
+				L.visible_message(span_warning("[L] scatters [src] underfoot."), span_warning("You scatter [src] underfoot."))
 			qdel(src)
 
 /obj/item/natural/ash/attack_self(mob/living/user)
@@ -56,6 +48,8 @@
 	maxamount = 10
 	stacktype = /obj/item/natural/ash
 	stackname = "portions of ash"
+	bundle_verb = "heap"
+	bundle_noun = "pile"
 	icon1 = "ash2"
 	icon1step = 5
 	icon2 = "ash3"

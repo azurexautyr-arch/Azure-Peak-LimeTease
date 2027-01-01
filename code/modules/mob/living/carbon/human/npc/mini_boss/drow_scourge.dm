@@ -1,6 +1,6 @@
 /mob/living/carbon/human/species/elf/dark/drowraider/scourge
 	threat_point = THREAT_ELITE
-	dodgetime = 20
+	boss_class = BOSS_CLASS_SCOURGE
 	npc_archetype = /datum/npc_archetype/drow/scourge
 
 /mob/living/carbon/human/species/elf/dark/drowraider/scourge/after_creation()

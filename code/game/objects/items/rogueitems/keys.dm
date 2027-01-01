@@ -39,6 +39,10 @@
 			GLOB.lockhashes += lockhash
 			GLOB.lockids[lockid] = lockhash
 
+/// Base proc should we want our key to do something (like count down limited uses on use. Called by door interactions.)
+/obj/item/roguekey/proc/on_use()
+	return TRUE // We return FALSE elsewhere if something changes.
+
 /obj/item/lockpick
 	name = "lockpick"
 	desc = "A small, sharp piece of metal to aid opening locks in the absence of a key."
@@ -110,6 +114,47 @@
 	mob_overlay_icon = 'icons/roguetown/clothing/onmob/head_items.dmi'
 	material = "silver"
 	is_silver = TRUE
+
+
+/obj/item/prybar
+	name = "prybar"
+	desc = "A small piece of metal used to aid in opening windows."
+	icon_state = "prybar"
+	icon = 'icons/roguetown/items/keys.dmi'
+	w_class = WEIGHT_CLASS_NORMAL
+	dropshrink = 0.75
+	throwforce = 0
+	max_integrity = 10
+	slot_flags = ITEM_SLOT_HIP
+	destroy_sound = 'sound/items/pickbreak.ogg'
+	resistance_flags = FIRE_PROOF
+	associated_skill = /datum/skill/misc/lockpicking	//Doesn't do anything, for tracking purposes only
+	always_destroy = TRUE
+	var/pries_remaining
+
+	grid_width = 32
+	grid_height = 64
+
+/obj/item/prybar/proc/pried_window(lockpicking_skill)
+	if(!pries_remaining)
+		switch(lockpicking_skill)
+			if(1 to 3)
+				pries_remaining = rand(1, 2)
+			if(4)
+				pries_remaining = rand(2, 3)
+			if(5)
+				pries_remaining = rand(2, 4)
+			if(6)
+				pries_remaining = rand(2, 5)
+	pries_remaining--
+	if(pries_remaining <= 0)
+		take_damage(10, BRUTE, "blunt")
+
+/obj/item/prybar/get_mechanics_examine(mob/user)
+	. = ..()
+	. += span_info("Left-click a closed window to attempt to open it.")
+	. += span_info("The chance to successfully open a window scales with your lockpicking skill and perception.")
+	. += span_info("The amount of uses scales with your lockpicking skill.")
 
 /obj/item/roguekey/lord
 	name = "master key"
@@ -618,6 +663,9 @@
 	icon_state = "ekey"
 	lockid = "shop"
 
+/obj/item/roguekey/apartments
+	abstract_type = /obj/item/roguekey/apartments
+
 /obj/item/roguekey/apartments/stall1
 	name = "stall i key"
 	icon_state = "brownkey"
@@ -1080,6 +1128,9 @@
 	icon_state = "rustkey"
 	lockid = "admin_event_door"
 
+/obj/item/roguekey/zhurch
+	abstract_type = /obj/item/roguekey/zhurch
+
 /obj/item/roguekey/zhurch/onmap
 	name = "brass key"
 	desc = "A key made of brass."
@@ -1144,6 +1195,33 @@
 	desc = "A key to the peddler within the shop, in the Hamlet."
 	icon_state = "brownkey"
 	lockid = "hamvendor"
+
+/obj/item/roguekey/waxkey
+	name = "wax key"
+	desc = "A makeshift key made by uncouth hands. It's made to imitate another. It doesn't look like it'll hold up for many uses."
+	icon_state = "waxkey"
+	experimental_inhand = FALSE
+	item_flags = INHANDS_INVISIBLE
+	resistance_flags = FLAMMABLE
+	var/uses = 3 // Meant to be overridden on init, base value just for safety.
+
+/obj/item/roguekey/waxkey/Initialize(mapload, custom_hash, new_uses)
+	. = ..()
+	if(custom_hash)
+		lockhash = custom_hash
+	if(new_uses)
+		uses = new_uses
+
+/obj/item/roguekey/waxkey/on_use()
+	if(uses > 1)
+		uses--
+		return TRUE
+	else
+		visible_message(span_warning("\The [src] snaps, leaving parts of it in the keyhole!"), vision_distance = 3)
+		playsound(src, 'sound/effects/waxkey_snap.ogg', 100, TRUE)
+		qdel(src)
+		return FALSE
+
 
 ///////////////////////////////////////
 // ABSOLUTELY ZERO CLUE WHAT THIS IS //

@@ -318,17 +318,17 @@
 	if(alert(user, "Do you wish to change your self?", "Dust of Self", "Yes", "No") != "Yes")
 		return
 	user.visible_message(
-		span_warn("[user] begins to use [src]."),
-		span_warn("I begin to apply [src] on myself.")
+		span_warning("[user] begins to use [src]."),
+		span_warning("I begin to apply [src] on myself.")
 	)
 	if(!do_after(user, 5 SECONDS))
 		return
 
-	var/p_input = input(user, "Choose your character's pronouns", "Pronouns") as null|anything in GLOB.pronouns_list
+	var/p_input = tgui_input_list(user, "Choose your character's pronouns", "Pronouns", null|GLOB.pronouns_list)
 	if(p_input)
 		user.pronouns = p_input
 	if(alert(user, "Do you wish to change your frame?", "Body Type", "Yes", "No") == "Yes")
-		user.gender = "male" ? "female" : "male"
+		user.gender = (user.gender == MALE) ? FEMALE : MALE
 
 	if(!do_after(user, 5 SECONDS))
 		return
@@ -467,17 +467,6 @@
 	med_pot = /datum/alch_cauldron_recipe/end_potion
 	minor_pot = /datum/alch_cauldron_recipe/health_potion
 
-/obj/item/alch/calendula/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/calenduladry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
-
 /obj/item/alch/mentha
 	name = "mentha"
 	icon_state = "mentha"
@@ -486,18 +475,6 @@
 	major_pot = /datum/alch_cauldron_recipe/per_potion
 	med_pot = /datum/alch_cauldron_recipe/int_potion
 	minor_pot = /datum/alch_cauldron_recipe/stamina_potion
-
-/obj/item/alch/mentha/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/menthadry,
-		/datum/crafting_recipe/roguetown/cooking/menthaappledry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
 
 /obj/item/alch/urtica
 	name = "urtica"
@@ -522,18 +499,6 @@
 	med_pot = /datum/alch_cauldron_recipe/str_potion
 	minor_pot = /datum/alch_cauldron_recipe/end_potion
 
-/obj/item/alch/salvia/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/salviadry,
-		/datum/crafting_recipe/roguetown/cooking/salviavalerianadry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
-
 /obj/item/alch/hypericum
 	name = "hypericum"
 	icon_state = "hypericum"
@@ -542,17 +507,6 @@
 	major_pot = /datum/alch_cauldron_recipe/stamina_potion
 	med_pot = /datum/alch_cauldron_recipe/big_mana_potion
 	minor_pot = /datum/alch_cauldron_recipe/antidote
-
-/obj/item/alch/hypericum/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/zigardry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
 
 /obj/item/alch/benedictus
 	name = "benedictus"
@@ -571,17 +525,6 @@
 	major_pot = /datum/alch_cauldron_recipe/health_potion
 	med_pot = /datum/alch_cauldron_recipe/spd_potion
 	minor_pot = /datum/alch_cauldron_recipe/stam_poison
-
-/obj/item/alch/valeriana/Initialize(mapload)
-	. = ..()
-	var/static/list/slapcraft_recipe_list = list(
-		/datum/crafting_recipe/roguetown/cooking/salviavalerianadry,
-		)
-
-	AddElement(
-		/datum/element/slapcrafting,\
-		slapcraft_recipes = slapcraft_recipe_list,\
-		)
 
 /obj/item/alch/artemisia
 	name = "artemisia"

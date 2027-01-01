@@ -23,10 +23,6 @@
 	. += span_notice("Washbins need to be filled with water, in order to clean. This can be done by left-clicking it with another container on the 'FEED' intent, or leaving it out in the rain. Using a washbin will pollute the water inside, making it unsafe to drink.")
 	. += span_notice("Middle-clicking the washbin with the 'KICK' subintent selected will knock it over.")
 
-/obj/item/roguebin/weather_trigger(W)
-	if(W==/datum/weather/rain)
-		START_PROCESSING(SSweather,src)
-
 /obj/item/roguebin/Initialize(mapload)
 	if(!base_state)
 		create_reagents(600, DRAINABLE | AMOUNT_VISIBLE | REFILLABLE)
@@ -202,6 +198,7 @@
 					R.createditem_num--
 					var/obj/item/editme = new crafteditem(used_turf)
 					editme.was_crafted = TRUE
+					editme.add_seals(R.input_seals & ITEM_SEALS_SURVIVE_CRAFTING)
 					R.apply_result_quality(editme)
 					editme.max_integrity = newmaxinteg
 					editme.obj_integrity = newinteg

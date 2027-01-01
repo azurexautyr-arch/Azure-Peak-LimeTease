@@ -1,4 +1,10 @@
-/mob/living/proc/update_stamina() //update hud and regen after last_fatigued delay on taking
+/mob/living/proc/update_stamina_hud()
+	return
+
+/mob/living/proc/update_energy_hud()
+	return
+
+/mob/living/proc/update_stamina(delay_override) //update hud and regen after last_fatigued delay on taking
 	calculate_stamina()
 	var/delay = 20
 	if(HAS_TRAIT(src, TRAIT_APRICITY))
@@ -7,6 +13,8 @@
 				delay = 13
 			if("night", "dusk")
 				delay = 16
+	if(delay_override)
+		delay = delay_override
 	if(world.time > last_fatigued + delay) //regen fatigue
 		var/added = energy / max_energy
 		added = round(-10 + (added * - 40))
@@ -21,7 +29,7 @@
 		else
 			stamina = 0
 
-	update_health_hud()
+	update_stamina_hud()
 
 /mob/living/proc/calculate_stamina()
 	max_stamina = WILLPOWER_STARTING_STAMINA + ((STAWIL - 10) * WILLPOWER_MODIFIER)
@@ -47,6 +55,11 @@
 	athletics_skill = get_skill_level(/datum/skill/misc/athletics)
 	max_energy = (STAWIL + (athletics_skill/2 ) ) * 100
 
+/mob/living/proc/fill_energy()
+	calculate_energy()
+	energy = max_energy
+	update_energy_hud()
+
 /mob/proc/energy_add(added as num)
 	return
 
@@ -61,14 +74,14 @@
 	energy += added
 	if(energy > max_energy)
 		energy = max_energy
-		update_health_hud()
+		update_energy_hud()
 		return FALSE
 	else
 		if(energy <= 0)
 			energy = 0
 			if(m_intent == MOVE_INTENT_RUN) //can't sprint at zero stamina
 				toggle_rogmove_intent(MOVE_INTENT_WALK)
-		update_health_hud()
+		update_energy_hud()
 		return TRUE
 
 /mob/proc/stamina_add(added as num)
@@ -105,14 +118,18 @@
 	if(HAS_TRAIT(src, TRAIT_INFINITE_STAMINA))
 		return TRUE
 
+	var/has_lb = has_status_effect(/datum/status_effect/buff/clash/limbguard)
+	if(added < 0 && has_lb)
+		return FALSE
+
 	var/true_added = added
-	if(added > 0)
+	if(added > 0 && !has_lb)
 		if(HAS_TRAIT(src, TRAIT_MOMENTUM_RIDER))
 			added = added * 0.5
 		else if(HAS_TRAIT(src, TRAIT_FORTITUDE))
 			added = added * 0.85
 
-	if(added < 0 && HAS_TRAIT(src, TRAIT_FROZEN_STAMINA))
+	if(added < 0 && HAS_TRAIT(src, TRAIT_FROZEN_STAMINA) && !has_lb)
 		added = 0
 
 	if(mind && true_added > 0)
@@ -159,7 +176,7 @@
 
 	if(stamina >= max_stamina)
 		stamina = max_stamina
-		update_health_hud()
+		update_stamina_hud()
 		if(m_intent == MOVE_INTENT_RUN) //can't sprint at full fatigue
 			toggle_rogmove_intent(MOVE_INTENT_WALK, TRUE)
 		if(!emote_override)
@@ -195,7 +212,7 @@
 		return FALSE
 	else
 		last_fatigued = world.time
-		update_health_hud()
+		update_stamina_hud()
 		return TRUE
 
 /mob/living/carbon

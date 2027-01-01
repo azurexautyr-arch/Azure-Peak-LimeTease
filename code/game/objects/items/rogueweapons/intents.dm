@@ -10,6 +10,7 @@
 	var/intent_type
 	var/animname = "strike"
 	var/blade_class = BCLASS_BLUNT
+	var/tool_behaviour
 	/// Additive modifier to accuracy.
 	var/accuracy_modifier = 0
 	var/list/hitsound = list('sound/combat/hits/blunt/bluntsmall (1).ogg', 'sound/combat/hits/blunt/bluntsmall (2).ogg')
@@ -144,6 +145,9 @@
 	inspec += "<br><span class='notice'><b>[name]</b> intent</span>"
 	if(desc)
 		inspec += "\n[desc]"
+	var/damage_type = get_damage_type()
+	if(damage_type)
+		inspec += "\n<b>Damage Type:</b> [capitalize(damage_type)]"
 	if(reach != 1)
 		inspec += "\n<b>Reach:</b> [reach] paces"
 	if(effective_range)
@@ -162,9 +166,10 @@
 		inspec += "\n<b>Effective Range:</b> [suffix] [effective_range] paces"
 	if(damfactor != 1)
 		inspec += "\n<b>Damage:</b> [damfactor]"
-	inspec += "\n<b>Armor Penetration:</b> [penfactor > PEN_NONE ? colorgrade_rating(uppertext(item_d_type), penfactor) : "<font color='#808080'>NONE</font>"]"
-	if(masteritem)
-		inspec += " <span class='info'><a href='?src=[REF(masteritem)];explainpenfactor=1'>{?}</a></span>"
+	if(penfactor > PEN_NONE)
+		inspec += "\n<b>Armor Penetration:</b> [colorgrade_rating(capitalize(item_d_type), penfactor)]"
+		if(masteritem)
+			inspec += " <span class='info'><a href='?src=[REF(masteritem)];explainpenfactor=1'>{?}</a></span>"
 	if(get_chargetime())
 		inspec += "\n<b>Charge Time</b>"
 	if(movement_interrupt)
@@ -175,25 +180,27 @@
 		inspec += "\n<b>Drain While Charged:</b> [chargedrain]"
 		if(hold_grace)
 			inspec += "\n<b>Free Hold:</b> [DisplayTimeText(get_hold_grace())]"
-	if(releasedrain)
+	if(releasedrain && releasedrain != 1)
 		inspec += "\n<b>Drain On Release:</b> [releasedrain]"
-	if(misscost)
+	if(misscost && misscost != 1)
 		inspec += "\n<b>Drain On Miss:</b> [misscost]"
-	inspec += "\n<b>Attack Speed:</b> "
+	var/speed_text
 	if(clickcd <= CLICK_CD_FAST)
-		inspec += "<font color='#4af'>Very Quick</font>"
+		speed_text = "<font color='#4af'>Very Quick</font>"
 	else if(clickcd <= CLICK_CD_QUICK)
-		inspec += "<font color='#8f8'>Quick</font>"
+		speed_text = "<font color='#8f8'>Quick</font>"
 	else if(clickcd <= CLICK_CD_MELEE)
-		inspec += "Normal"
+		speed_text = null
 	else if(clickcd <= CLICK_CD_CHARGED)
-		inspec += "<font color='#fa4'>Sluggish</font>"
+		speed_text = "<font color='#fa4'>Sluggish</font>"
 	else if(clickcd <= CLICK_CD_HEAVY)
-		inspec += "<font color='#f44'>Very Sluggish</font>"
+		speed_text = "<font color='#f44'>Very Sluggish</font>"
 	else if(clickcd <= CLICK_CD_MASSIVE)
-		inspec += "<font color='#f22'>Extremely Sluggish</font>"
+		speed_text = "<font color='#f22'>Extremely Sluggish</font>"
 	else
-		inspec += "<font color='#d11'>Glacial</font>"
+		speed_text = "<font color='#d11'>Glacial</font>"
+	if(speed_text)
+		inspec += "\n<b>Attack Speed:</b> [speed_text]"
 	if(!allow_offhand)
 		inspec += "\nThis intent requires a free off-hand."
 	if(blade_class == BCLASS_EFFECT)
@@ -226,11 +233,9 @@
 			inspec += "<font color='#f44'>Significant</font>"
 		else
 			inspec += "<font color='#f22'>Heavy</font>"
-	if(swingdelay_type)
-		inspec += " | Type: "
+	if(swingdelay_type && swingdelay_type != SWINGDELAY_NORMAL)
+		inspec += swingdelay > 0 ? " | Type: " : "\n<b>Type:</b> "
 		switch(swingdelay_type)
-			if(SWINGDELAY_NORMAL)
-				inspec += SPAN_TOOLTIP("The attack has no additional effects or drawbacks.", "<font color='#e6e6e6'><u>Normal</u></font>")
 			if(SWINGDELAY_PENALTY)
 				inspec += SPAN_TOOLTIP("The attack significantly reduces my ability to dodge or parry while performing it.", "<font color='#dab141'><u>Difficult</u></font>")
 			if(SWINGDELAY_CANCEL, SWINGDELAY_CANCELSLOW)
@@ -239,13 +244,23 @@
 	if(cleave)
 		inspec += "\n<b>Cleave:</b> [cleave.desc]"
 		inspec += "\n	Max additional targets: [cleave.max_targets ? cleave.max_targets : "Unlimited"]"
-		inspec += "\n	Prioritizes living targets over dead."
 		if(cleave.diagonal_desc)
 			inspec += "\n	[cleave.diagonal_desc]"
 		inspec += "\n<tt>[cleave.get_pattern_display()]</tt>"
 	inspec += "<br>----------------------"
 
 	to_chat(user, "[inspec.Join()]")
+
+/datum/intent/proc/get_damage_type()
+	if(no_attack)
+		return null
+	if(tranged)
+		var/obj/item/gun/launcher = masteritem
+		if(!istype(launcher))
+			return null
+		var/obj/item/ammo_casing/loaded = launcher.chambered
+		return loaded?.BB?.flag
+	return item_d_type
 
 /datum/intent/proc/get_part_damage_factor()
 	return min(1, intent_intdamage_factor)
@@ -410,10 +425,15 @@
 /datum/intent/proc/on_mmb(atom/target, mob/living/user, params)
 	return
 
+/datum/intent/proc/on_afterattack(atom/target, mob/living/user, proximity_flag, params)
+	return
+
 // Do something special when this intent is applied to a living target, H being the receiver and user being the attacker
 /datum/intent/proc/spec_on_apply_effect(mob/living/H, mob/living/user, params)
 	return
 
+// Intents.
+	// Used as the base for most major interactive actions.
 /datum/intent/use
 	name = "use"
 	icon_state = "inuse"
@@ -434,6 +454,9 @@
 	chargetime = 0
 	noaa = TRUE
 	pointer = 'icons/effects/mousemice/human_give.dmi'
+
+/datum/intent/give/get_damage_type()
+	return null
 
 /datum/looping_sound/invokegen
 	mid_sounds = list('sound/magic/charging.ogg')
@@ -476,7 +499,6 @@
 	mid_length = 7
 	volume = 100
 
-
 /datum/intent/hit
 	name = "hit"
 	icon_state = "instrike"
@@ -496,29 +518,6 @@
 	chargetime = 0
 	swingdelay = 0
 
-/datum/intent/stab/militia
-	name = "militia stab"
-	penfactor = PEN_MEDIUM
-
-/datum/intent/pick //now like icepick intent, we really went in a circle huh
-	name = "pick"
-	icon_state = "inpick"
-	attack_verb = list("picks","impales")
-	hitsound = list('sound/combat/hits/pick/genpick (1).ogg', 'sound/combat/hits/pick/genpick (2).ogg')
-	penfactor = PEN_BSTEEL
-	animname = "strike"
-	item_d_type = "stab"
-	blade_class = BCLASS_PICK
-	chargetime = 0
-	clickcd = 14 // Just like knife pick!
-	swingdelay = 12
-	max_intent_damage = 9999
-
-/datum/intent/pick/heavy //Slightly faster swing delay AKA easier to use.
-	name = "heavy pick"
-	icon_state = "inpick"
-	swingdelay = 8
-
 /datum/intent/drill
 	name = "drill"
 	icon_state = "inpick"
@@ -532,49 +531,6 @@
 	clickcd = 4 // Just like knife pick!
 	swingdelay = 1
 	releasedrain = 0 //no stamina loss, as charges are lost as it drills
-
-/datum/intent/pick/bad	//One-handed intents
-	name = "sluggish pick"
-	icon_state = "inpick"
-	attack_verb = list("picks","impales")
-	hitsound = list('sound/combat/hits/pick/genpick (1).ogg', 'sound/combat/hits/pick/genpick (2).ogg')
-	penfactor = PEN_BSTEEL
-	animname = "strike"
-	item_d_type = "stab"
-	blade_class = BCLASS_PICK
-	chargetime = 0
-	clickcd = 16 // Just like knife pick!
-	swingdelay = 16
-	max_intent_damage = 9999
-
-/datum/intent/pick/good //Blacksteel-exclusive. Mine a little better, a little faster, and a little harder.
-	name = "mastered pick"
-	desc = "This intent strikes faster than its standard variant, without any loss to performance."
-	icon_state = "inpick"
-	attack_verb = list("masterfully picks","deftly impales")
-	hitsound = list('sound/combat/hits/pick/genpick (1).ogg', 'sound/combat/hits/pick/genpick (2).ogg')
-	penfactor = PEN_BSTEEL
-	animname = "strike"
-	item_d_type = "stab"
-	blade_class = BCLASS_PICK
-	chargetime = 0
-	clickcd = 12 // Just like knife pick.. but not!
-	swingdelay = 10
-	max_intent_damage = 9999
-
-/datum/intent/pick/ranged
-	name = "ranged pick"
-	icon_state = "inpick"
-	attack_verb = list("stabs", "impales")
-	hitsound = list('sound/combat/hits/bladed/genstab (1).ogg', 'sound/combat/hits/bladed/genstab (2).ogg', 'sound/combat/hits/bladed/genstab (3).ogg')
-	penfactor = PEN_BSTEEL
-	damfactor = 1.1
-	clickcd = CLICK_CD_CHARGED
-	releasedrain = 4
-	reach = 2
-	no_early_release = TRUE
-	blade_class = BCLASS_PICK
-	max_intent_damage = 9999
 
 /datum/intent/shoot //shooting crossbows or other guns, no parrydrain
 	name = "shoot"
@@ -640,6 +596,8 @@
 	if(masteritem && mastermob)
 		mastermob.visible_message(span_warning("[mastermob] swings [masteritem]!"))
 
+// Unarmed-specific Intents.
+	// This stuff should only be seen if you don't have anything in your hands, are unarmed, or are otherwise using a 'faux-unarmed' (i.e; verevolf claw) weapon.
 /datum/intent/unarmed
 	unarmed = TRUE
 
@@ -730,9 +688,8 @@
 				aggro.add_threat_to_mob(user, 300)
 	return
 
-/// A punch with claw visual only. All damage, armor, wound, timing, stamina, and parry behavior remains inherited from punch.
 /datum/intent/unarmed/punch/cosmetic_claw
-	name = "cosmetic claw (punch)"
+	name = "light claw" /// A punch with claw visual only. All damage, armor, wound, timing, stamina, and parry behavior remains inherited from punch.
 	desc = "A punch delivered with natural claws. Its presentation changes, but it behaves exactly like PUNCH."
 	animname = ATTACK_EFFECT_CLAW
 	hitsound = "bluntwooshmed"
@@ -835,6 +792,9 @@
 	misscost = 5
 	item_d_type = "blunt"
 
+/datum/intent/unarmed/shove/get_damage_type()
+	return null
+
 /datum/intent/unarmed/shove/rmb_ranged(atom/target, mob/user)
 	if(user.stat >= UNCONSCIOUS)
 		return
@@ -865,6 +825,9 @@
 	canparry = TRUE
 	item_d_type = "blunt"
 
+/datum/intent/unarmed/grab/get_damage_type()
+	return null
+
 /datum/intent/unarmed/grab/rmb_ranged(atom/target, mob/user)
 	if(user.stat >= UNCONSCIOUS)
 		return
@@ -891,6 +854,9 @@
 	releasedrain = 0
 	rmb_ranged = TRUE
 
+/datum/intent/unarmed/help/get_damage_type()
+	return null
+
 /datum/intent/unarmed/help/rmb_ranged(atom/target, mob/user)
 	if(user.stat >= UNCONSCIOUS)
 		return
@@ -905,6 +871,8 @@
 			to_chat(M, span_green("[user] waves friendly at [M]."))
 	return
 
+// Simplemob-specific Intents.
+	// Exclusively found on NPCs that directly have their attacks coded in, instead of relying on external weapons.
 /datum/intent/simple
 	miss_text = "swings at nothing"
 	miss_sound = "punchwoosh"
@@ -961,7 +929,6 @@
 	miss_sound = "bladewooshsmall"
 	item_d_type = "stab"
 
-
 /datum/intent/simple/axe
 	name = "hack"
 	icon_state = "instrike"
@@ -994,21 +961,8 @@
 	miss_sound = "bladewooshmed"
 	item_d_type = "stab"
 
-/datum/intent/bless
-	name = "bless"
-	icon_state = "inbless"
-	no_attack = TRUE
-	candodge = TRUE
-	canparry = TRUE
-
-/datum/intent/weep
-	name = "weep"
-	icon_state = "inweep"
-	no_attack = TRUE
-	candodge = FALSE
-	canparry = FALSE
-
-// Hand intents (i.e. prestidigitation)
+// Hand-specific Intents.
+	// Used for Predesignation and Orison spells.
 /datum/intent/hand
 	name = "hand"
 	icon_state = "inuse"
@@ -1047,21 +1001,3 @@
 
 /datum/intent/effect
 	blade_class = BCLASS_EFFECT
-
-/datum/intent/effect/daze
-	name = "dazing strike"
-	desc = "A heavy strike aimed at the head to daze them."
-	icon_state = "indaze"
-	attack_verb = list("dazes")
-	animname = "strike"
-	hitsound = list('sound/combat/hits/blunt/daze_hit.ogg')
-	penfactor = PEN_NONE
-	swingdelay = 1 SECONDS
-	damfactor = 1
-	item_d_type = "blunt"
-	intent_effect = /datum/status_effect/debuff/dazed
-	target_parts = list(BODY_ZONE_HEAD)
-	intent_intdamage_factor = BLUNT_DEFAULT_INT_DAMAGEFACTOR
-	candodge = FALSE
-	canparry = FALSE
-	swingdelay_type = SWINGDELAY_CANCEL

@@ -8,8 +8,9 @@
 	anchored = TRUE
 	var/obj/structure/ladder/down	//the ladder below this one
 	var/obj/structure/ladder/up		//the ladder above this one
-	obj_flags = BLOCK_Z_OUT_DOWN
-	max_integrity = 0
+	obj_flags = CAN_BE_HIT | BLOCK_Z_OUT_DOWN
+	max_integrity = 400
+	blade_dulling = DULLING_BASHCHOP
 
 /obj/structure/ladder/Initialize(mapload, obj/structure/ladder/up, obj/structure/ladder/down)
 	..()
@@ -68,8 +69,8 @@
 	else if(down)
 		icon_state = "ladder01"
 
-	else	//wtf make your ladders properly assholes
-		icon_state = "ladder00"
+	else
+		icon_state = initial(icon_state)
 
 /obj/structure/ladder/proc/travel(going_up, mob/user, is_ghost, obj/structure/ladder/ladder)
 	if(is_ghost)
@@ -79,6 +80,9 @@
 		playsound(src, 'sound/foley/ladder.ogg', 100, FALSE)
 		if(!do_after(user, 30, TRUE, src))
 			return
+
+	if(QDELETED(src) || QDELETED(ladder))
+		return
 
 	if(!is_ghost)
 		show_fluff_message(going_up, user)
@@ -121,7 +125,14 @@
 	use(user)
 
 /obj/structure/ladder/attackby(obj/item/W, mob/user, params)
+	if(user.cmode)
+		return ..()
 	return use(user)
+
+/obj/structure/ladder/get_mechanics_examine(mob/user)
+	. = ..()
+	if(!(resistance_flags & INDESTRUCTIBLE))
+		. += "This ladder can be attacked with a weapon in combat mode."
 
 //ATTACK GHOST IGNORING PARENT RETURN VALUE
 /obj/structure/ladder/attack_ghost(mob/dead/observer/user)
@@ -135,47 +146,11 @@
 		user.visible_message("<span class='notice'>[user] climbs down [src].</span>", "<span class='notice'>I climb down [src].</span>")
 
 
-// Indestructible away mission ladders which link based on a mapped ID and height value rather than X/Y/Z.
 /obj/structure/ladder/unbreakable
 	name = "sturdy ladder"
-	desc = ""
+	desc = "This ladder looks sturdier than most."
 	resistance_flags = INDESTRUCTIBLE
-	var/id
-	var/height = 0	// higher numbers are considered physically higher
-
-/obj/structure/ladder/unbreakable/Initialize(mapload)
-	GLOB.ladders += src
-	return ..()
-
-/obj/structure/ladder/unbreakable/Destroy()
-	. = ..()
-	if (. != QDEL_HINT_LETMELIVE)
-		GLOB.ladders -= src
-
-/obj/structure/ladder/unbreakable/LateInitialize()
-	// Override the parent to find ladders based on being height-linked
-	if (!id || (up && down))
-		update_icon()
-		return
-
-	for (var/O in GLOB.ladders)
-		var/obj/structure/ladder/unbreakable/L = O
-		if (L.id != id)
-			continue	// not one of our pals
-		if (!down && L.height == height - 1)
-			down = L
-			L.up = src
-			L.update_icon()
-			if (up)
-				break	// break if both our connections are filled
-		else if (!up && L.height == height + 1)
-			up = L
-			L.down = src
-			L.update_icon()
-			if (down)
-				break	// break if both our connections are filled
-
-	update_icon()
+	max_integrity = 0
 
 /obj/structure/ladder/earth
 	icon_state = "ladderearth"
@@ -190,8 +165,8 @@
 	else if(down)
 		icon_state = "ladderearth"
 
-	else	//wtf make your ladders properly assholes
-		icon_state = "ladder00"
+	else
+		icon_state = initial(icon_state)
 
 /obj/structure/wallladder
 	name = "wall ladder"
@@ -223,17 +198,42 @@
 
 /obj/structure/rope_ladder
 	name = "rope"
-	desc = "A length of rope that has been lowered against a surface to allow climbing."
+	desc = "A length of rope that has been lowered to allow climbing."
 	icon = 'icons/roguetown/misc/structure.dmi'
 	icon_state = "pillar"
 	anchored = TRUE
 	obj_flags = BLOCK_Z_OUT_DOWN
 	max_integrity = 50
 	blade_dulling = DULLING_BASHCHOP
+	var/turf/climb_target
+
+/obj/structure/rope_ladder/attack_hand(mob/user) //no idea why this wasnt a feature before, but ok
+	. = ..()
+	if(!isliving(user) || user.get_active_held_item()) //we dont want dead people climbing ropes.
+		return
+	var/mob/living/living_user = user
+	if(!in_range(src, living_user) || living_user.buckled) //no climbing buckled
+		return
+	var/turf/landing_turf = climb_target
+	if(!landing_turf)
+		landing_turf = GET_TURF_ABOVE(get_turf(living_user))
+	if(!istype(landing_turf, /turf/open/floor) || landing_turf.is_blocked_turf(source_atom = living_user))
+		to_chat(living_user, span_warning("I am unable to climb up."))
+		return
+	playsound(src, 'sound/foley/noose_idle.ogg', 100, FALSE) //noise used for hanging mobs, but its the one used for rope assisted climbing of walls.
+	to_chat(living_user, span_warning("I begin climbing up [src]..."))
+	if(!do_after(living_user, 90, TRUE, src)) //9 seconds, a while, but not too long, finding a wall is still better.
+		return
+	if(!in_range(src, living_user) || living_user.buckled)
+		return
+	living_user.visible_message(span_notice("[living_user] climbs up [src]."), span_notice("I climb up [src]."))
+	movable_travel_z_level(living_user, landing_turf)
 
 /obj/structure/rope_ladder/get_mechanics_examine(mob/user)
 	. = ..()
 	. += "The rope can be retrieved by dragging it onto yourself."
+	. += "The rope makes walls easier to climb."
+	. += "Even if there are no walls around, you are still able to climb up the rope, albeit it takes longer."
 
 /obj/structure/rope_ladder/MouseDrop(atom/over)
 	if(usr != over)

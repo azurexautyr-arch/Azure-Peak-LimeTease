@@ -2,6 +2,7 @@
 	var/list/data = list(
 		"species_base_name" = pref_species.base_name,
 		"species_sub_name" = pref_species.sub_name,
+		"race_title" = length(pref_species.race_titles) ? (race_title || "None") : null,
 		"species_check" = spec_check(user),
 		"race_bonus" = null,
 
@@ -171,10 +172,7 @@
 		if(!statpack.virtuous)
 			return "This virtue slot will only be used with virtuous stat packs."
 
-	var/heretic = FALSE
-	if(istype(selected_patron, /datum/patron/inhumen))
-		heretic = TRUE
-	if(!virtue_check(V, heretic, pref_species))
+	if(!virtue_check(V, pref_species))
 		return "Incorrect virtue parameters."
 
 	return null

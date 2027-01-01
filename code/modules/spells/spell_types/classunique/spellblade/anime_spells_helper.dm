@@ -2,7 +2,7 @@
 These mirror the species.dm melee attack flow (armor check -> apply_damage -> bodypart_attacked_by)
 without going through the click pipeline, so spells can deliver weapon-style strikes. */
 
-/proc/arcyne_strike(mob/living/user, mob/living/target, obj/item/weapon, damage, def_zone, blade_class_override, armor_penetration = 0, spell_name = "Arcyne Strike", skip_animation = FALSE, skip_message = FALSE, allow_shield_check = FALSE, damage_type = BRUTE, intdamage_factor, exact_zone = FALSE, intdamage_mult = 1)
+/proc/arcyne_strike(mob/living/user, mob/living/target, obj/item/weapon, damage, def_zone, blade_class_override, armor_penetration = 0, spell_name = "Arcyne Strike", skip_animation = FALSE, skip_message = FALSE, allow_shield_check = FALSE, damage_type = BRUTE, intdamage_factor, exact_zone = FALSE, intdamage_mult = 1, no_crit = FALSE, spell_aim = FALSE)
 	if(!user || !target || QDELETED(user) || QDELETED(target))
 		return FALSE
 
@@ -35,11 +35,16 @@ without going through the click pipeline, so spells can deliver weapon-style str
 	if(!def_zone)
 		def_zone = user.zone_selected || BODY_ZONE_CHEST
 
+	if(spell_aim)
+		if(isliving(target) && user != target)
+			var/aimed_zone = def_zone
+			var/list/roll_out = list()
+			def_zone = target.bullet_hit_accuracy_check(user.get_spell_aim(), def_zone, roll_out, firer = user)
+			if(!skip_message)
+				target.show_ranged_accuracy_fail(user, aimed_zone, def_zone, roll_out)
 	// exact_zone bypasses the roll entirely, striking precisely where the caster aimed.
-	if(!exact_zone && def_zone != BODY_ZONE_CHEST && isliving(target))
-		// A bound weapon carries arcyne as its own skill, so Bind Armament transfers accuracy onto it.
-		var/datum/skill/accuracy_skill = weapon?.associated_skill || /datum/skill/combat/arcyne
-		var/accuracy_bonus = user.get_skill_level(accuracy_skill) * 8
+	else if(!exact_zone && def_zone != BODY_ZONE_CHEST && isliving(target))
+		var/accuracy_bonus = user.get_wskill(weapon, /datum/skill/combat/arcyne) * 8
 		switch(blade_class)
 			if(BCLASS_STAB)
 				accuracy_bonus += 10
@@ -109,12 +114,12 @@ without going through the click pipeline, so spells can deliver weapon-style str
 				var/mob/living/carbon/C = target
 				var/obj/item/bodypart/affecting = C.get_bodypart(check_zone(def_zone))
 				if(affecting)
-					affecting.bodypart_attacked_by(blade_class, wound_damage, user, def_zone, crit_message = TRUE, weapon = weapon, no_debuff = TRUE)
-					var/dismember_chance = affecting.get_spell_dismemberment_chance(damage, blade_class, def_zone)
+					affecting.bodypart_attacked_by(blade_class, wound_damage, user, def_zone, crit_message = TRUE, weapon = weapon, no_crit = no_crit, no_debuff = TRUE)
+					var/dismember_chance = !no_crit && affecting.get_spell_dismemberment_chance(damage, blade_class, def_zone)
 					if(dismember_chance && prob(dismember_chance))
 						affecting.dismember(damage_type, blade_class, user, def_zone)
 			else
-				target.simple_woundcritroll(blade_class, wound_damage, user, def_zone, crit_message = TRUE, ranged = TRUE)
+				target.simple_woundcritroll(blade_class, wound_damage, user, def_zone, crit_message = TRUE)
 
 	var/attack_verb = "strikes"
 	var/hit_sound

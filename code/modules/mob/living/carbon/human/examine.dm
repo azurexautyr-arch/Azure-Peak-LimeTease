@@ -1,7 +1,7 @@
 /mob/living/carbon/human/proc/on_examine_face(mob/living/carbon/human/user)
 	if(!istype(user))
 		return
-	if(user.mind)
+	if(user.mind && src.client)
 		user.mind.i_know_person(src)
 	if(user.has_flaw(/datum/charflaw/paranoid))	//The weak should fear the strong..
 		if((STASTR - user.STASTR) > 1 && !has_flaw(/datum/charflaw/paranoid))
@@ -29,17 +29,23 @@
 	var/t_has = p_have()
 	var/t_is = p_are()
 	var/obscure_name = FALSE
-	var/race_name = "<a href='?src=[REF(src)];species_lore=1'><u>[dna.species.name]</u></A> "
+	var/race_name = "<a href='?src=[REF(src)];species_lore=1'><u>[dna.species.race_title || dna.species.name]</u></A> "
 	var/origin_name = "<a href='?src=[REF(src)];origin_lore=1'><u>[dna.species.origin]</u></A>"
-	var/datum/antagonist/maniac/maniac = user.mind?.has_antag_datum(/datum/antagonist/maniac)
-	var/datum/antagonist/skeleton/skeleton = user.mind?.has_antag_datum(/datum/antagonist/skeleton)
-	var/datum/antagonist/zombie/zombie = user.mind?.has_antag_datum(/datum/antagonist/zombie)
-	if(maniac && (user != src))
+	var/datum/antagonist/maniac/maniac = user.mind?.has_antag_datum(/datum/antagonist/maniac) //obfusicate examining other races
+	var/datum/antagonist/zombie/zombie = user.mind?.has_antag_datum(/datum/antagonist/zombie) //obfusicate examining other races
+	var/datum/antagonist/skeleton/skeleton = mind?.has_antag_datum(/datum/antagonist/skeleton) //obfusicate race
+	var/datum/antagonist/lich/lich = mind?.has_antag_datum(/datum/antagonist/lich) //obfusicate race
+	//outwards examine obfusicates
+	if(maniac && (user != src) && !isobserver(user)) //don't obfusicate in dchat
 		race_name = "disgusting pig"
-	if(skeleton && (user != src))
-		race_name = "[pick("shambling", "taut", "decrepit")]"
-	if(zombie && (user != src))
-		race_name = "[pick("shambling thing", "taut thing", "decrepit thing", "wyrd thing", "UHHHHHHH...")]"
+	if(zombie && (user != src) && !isobserver(user)) //don't obfusicate in dchat
+		race_name = span_boldred("[pick("Shambling Thing", "Taut Thing", "Decrepit Thing", "Wyrd thing", "UHHHHHHH...", "Something", "Walking Thing", "Decaying Thing")]")
+		origin_name = "[pick("what..", "huh..", "remember..", "home..", "hell..", "heaven..", "where..", "here..", "somewhere..", "where am I..")]" //confused walking corpse hours
+	//inwards I.E we don't show race of these antags, but examining others shows their races
+	if(skeleton && !lich)
+		race_name = span_boldred("[pick("Shambling Skeleton", "Ancient Skeleton", "Taut Skeleton", "Decrepit Skeleton")]")
+	if(lich)
+		race_name = span_boldred("[pick("Ancient Skeleton", "Unnatural Skeleton", "Decrepit Skeleton")]")
 
 	var/m1 = "[t_He] [t_is]"
 	var/m2 = "[t_his]"
@@ -59,7 +65,7 @@
 		"Unknown Man",
 		"Unknown Woman",
 	)
-	if(get_face_name() != real_name)
+	if(get_face_name("U") != get_unmasked_name()) // 'U' is an impossible name to actually enter; thus, setting that as the default will properly differentiate between having the name 'Unknown' and being masked
 		obscure_name = TRUE
 
 	if(observer_privilege)
@@ -76,7 +82,7 @@
 		var/mammonsinbank = SStreasury.get_balance(src)
 		var/totalvalue = mammonsonperson + mammonsinbank
 		if(totalvalue && HAS_TRAIT(user, TRAIT_GILDED_SIGHT))
-			. += span_notice("They carry [mammonsonperson] mammons, with [mammonsinbank] stored away, totaling [totalvalue].")
+			. += span_notice("They carry [mammonsonperson] mammons, with [format_mammon(mammonsinbank)] stored away, totaling [format_mammon(totalvalue)].")
 		else if(mammonsonperson && mammonsonperson >= 100)
 			. += span_notice("They carry about [mammonsonperson] mammons with them.")
 	var/obscured = check_obscured_slots()
@@ -112,8 +118,8 @@
 			if(HAS_TRAIT(src, TRAIT_DECEIVING_MEEKNESS))
 				guarded = TRUE
 
-	if(HAS_TRAIT(user, TRAIT_DEADITE) && !HAS_TRAIT(src, TRAIT_ZOMBIE_IMMUNE) && src.stat == CONSCIOUS)
-		. += span_narsie(pick("KILL IT. KILL IT", "FLESH. HUNGER.", "KILL. CONSUME.", "CONSUME.", "KILL THE RASPING THING.", "HUNGER.", "EAT IT.", "MUST HAVE FLESH."))
+	if(HAS_TRAIT(user, TRAIT_DEADITE) && !HAS_TRAIT(src, TRAIT_ZOMBIE_IMMUNE) && src.stat == !DEAD) //don't add DNR to the checks, I know they can't turn but you're meant to still hunt them down and kill them.
+		. += span_cult(pick("KILL IT. KILL IT", "FLESH. HUNGER.", "KILL. CONSUME.", "CONSUME.", "CLAW. BITE. KILL.", "EAT. FLESH. HUNGER.", "KILL THE RASPING THING.", "HUNGER.", "EAT IT.", "MUST HAVE FLESH."))
 
 	if(user != src)
 		var/datum/mind/Umind = user.mind
@@ -160,9 +166,8 @@
 
 	if(wear_armor && !(SLOT_ARMOR in obscured))
 		var/str = "[m3] [wear_armor.generate_tooltip(wear_armor.get_examine_string(user))]. "
-		if(is_smart || is_normal)
-			str += wear_armor.integrity_check(is_smart, guarded)
-		else if (is_stupid)
+		str += wear_armor.integrity_check(is_smart, guarded)
+		if (is_stupid)
 			if(istype(wear_armor, /obj/item/clothing/suit/roguetown/armor))
 				var/obj/item/clothing/suit/roguetown/armor/examined_armor = wear_armor
 				switch(examined_armor.armor_class)
@@ -203,7 +208,7 @@
 		. += str
 
 	for(var/obj/item/I in held_items)
-		if(!(I.item_flags & ABSTRACT))
+		if(!(I.item_flags & ABSTRACT) && !(I.item_flags & INHANDS_INVISIBLE))
 			var/str = "[m1] holding [get_item_examine_label(I, user)] in [m2] [get_held_index_name(get_held_index_of_item(I))]. "
 			str += I.integrity_check(is_smart, guarded)
 			. += str
@@ -659,7 +664,7 @@
 
 	if(show_descriptors)
 		var/list/lines
-		if((get_face_name() != real_name) && !observer_privilege)
+		if((get_face_name("U") != get_unmasked_name()) && !observer_privilege)
 			lines = build_cool_description_unknown(get_mob_descriptors_unknown(obscure_name, user), src)
 		else
 			lines = build_cool_description(get_mob_descriptors(obscure_name, user), src)
@@ -713,30 +718,28 @@
 		. += span_userdanger("DEADITE!")
 		. += span_warning("Uneasy steps, the sound of profane flesh and bone knitting itself and a stench of rot. A walking corpse!")
 
-/// Black Oaks recognize each other on sight, even behind masks.
-/mob/living/carbon/human/proc/blackoak_examine(mob/user)
-	. = list()
-	if(user != src && HAS_TRAIT(user, TRAIT_BLACKOAK) && HAS_TRAIT(src, TRAIT_BLACKOAK))
-		. += span_nicegreen("A member of the enclave.")
-
 /mob/living/carbon/human/proc/generate_main_examine_body(mob/user, m1, m2, m3, obscure_name, race_name, origin_name, observer_privilege, list/unknown_names)
 	. = list()
-	if(name in unknown_names)
+	var/ssd_examine_text = get_ssd_examine_text(m3)
+	var/datum/component/hag_name/HN = GetComponent(/datum/component/hag_name)
+	if((name in unknown_names) && !HN) // the identity datum can set your name to 'unknown' but we do still want full examine unless they're masked
 		. += span_info("ø ------------ ø\nThis is <EM>[name]</EM>.")
 		. += deadite_examine()
-		. += blackoak_examine(user)
-		. += get_ssd_examine_text(m3)
+		if(ssd_examine_text)
+			. += ssd_examine_text
 	else if(obscure_name && !client?.prefs?.masked_examine)
 		. += span_info("ø ------------ ø\nThis is an unknown <EM>[name]</EM>.")
 		. += deadite_examine()
-		. += blackoak_examine(user)
-		. += get_ssd_examine_text(m3)
+		if(ssd_examine_text)
+			. += ssd_examine_text
 	else
 		on_examine_face(user)
 		var/used_name = name
 		var/used_title = get_role_title()
-		if(HAS_TRAIT(src, TRAIT_RESIDENT) && used_title == "Licker" && licker_subclass)
+		if(HAS_TRAIT(src, TRAIT_WELLKNOWN) && used_title == "Licker" && licker_subclass)
 			used_title = licker_subclass.name
+		if(GLOB.church_election.is_vicar(src))
+			used_title = used_title ? "[used_title] Vicar" : "Vicar"
 		if(SSticker.rulermob != src)
 			if(SSticker.regentmob == src)
 				if(src.mind?.has_antag_datum(/datum/antagonist/vampire/lord))
@@ -749,14 +752,14 @@
 				used_title = "Ancient Lord"
 		var/display_as_wanderer = FALSE
 		if(observer_privilege)
-			used_name = real_name
-		if(migrant_type)
-			var/datum/migrant_role/migrant = MIGRANT_ROLE(migrant_type)
+			used_name = get_unmasked_name()
+		var/datum/migrant_role/migrant = migrant_type ? MIGRANT_ROLE(migrant_type) : null
+		if(migrant?.job_type == /datum/job/roguetown/migrant)
 			if(migrant.show_wanderer_examine)
 				display_as_wanderer = TRUE
 		else if(job)
 			var/datum/job/J = SSjob.GetJob(job)
-			if(!J || (J.wanderer_examine && !(HAS_TRAIT(src, TRAIT_RESIDENT))))
+			if(!J || (J.wanderer_examine && !(HAS_TRAIT(src, TRAIT_WELLKNOWN))))
 				display_as_wanderer = TRUE
 		if(src.mind?.has_antag_datum(/datum/antagonist/lich))
 			display_as_wanderer = FALSE
@@ -789,6 +792,9 @@
 				. += (span_info("ø ------------ ø\nThis is <EM>[used_name]</EM>, the [race_name] [used_title]."))
 			else
 				. += (span_info("ø ------------ ø\nThis is the <EM>[used_name]</EM>, the [race_name]."))
+
+		if(HN && HN.identity.name == "Unknown")
+			. += (span_redtext("Surely they must have a name, but... I can't seem to recall it?")) // freaky
 
 		var/pronoun
 		if(!dna.species.use_skin_tone_wording_for_examine)
@@ -833,23 +839,51 @@
 		if((HAS_TRAIT(user, TRAIT_FEYBOUND) || HAS_TRAIT(user, TRAIT_FEYTOUCHED) ||	istype(user, /mob/living/carbon/human/species/familiar/fae)) && HAS_TRAIT(src, TRAIT_ANCIENT_HAG))
 			. += span_nicegreen("A true force of the fey, the mossmother speaks to this one closely.")
 
-		if(SSticker.rulermob == src)
-			. += span_notice("<b>The ruler of this land.</b>")
+		if(GLOB.church_election.is_vicar(src))
+			. += span_notice("<b>The acting head of the Church.</b>")
+
+		var/is_ruler = SSticker.rulermob == src
+		var/list/standing = list()
+		if(is_ruler)
+			standing += "<b>The ruler of this land.</b>"
 		else if(GLOB.lord_titles[name])
 			. += span_notice("[m3] been granted the title of \"[GLOB.lord_titles[name]]\".")
 
-		if(show_descriptors)
-			if(HAS_TRAIT(src, TRAIT_NOBLE) || HAS_TRAIT(src, TRAIT_DEFILED_NOBLE))
-				if(HAS_TRAIT(user, TRAIT_NOBLE) || HAS_TRAIT(user, TRAIT_DEFILED_NOBLE))
-					. += span_notice("A fellow noble.")
-				else
-					. += span_notice("A noble!")
+		if(show_descriptors || observer_privilege)
+			var/datum/political_faction/faction = political_faction_seen_by(user)
+			var/fellow = user != src && is_political_noble(user)
+			if(is_political_noble(src) && !is_ruler)
+				var/noble_line = "[fellow ? "A fellow" : "A"] noble"
+				if(noble_rank > NOBLE_RANK_NONE)
+					noble_line += " (<span class='tooltip' title=\"[GLOB.noble_rank_descs[noble_rank]]\">[GLOB.noble_rank_titles[noble_rank]]</span>)"
+				if(faction && !faction.examine_text)
+					noble_line += " of the [faction.name] faction"
+				var/datum/noble_estate/estate = SSeconomy.estates[src]
+				if(estate && (fellow || observer_privilege) && !HAS_TRAIT(src, TRAIT_OUTLAW))
+					var/estate_name = estate.estate_name()
+					if(estate.region_id == ESTATE_LANDLESS)
+						noble_line += ", without any significant estates"
+					else if(estate_name)
+						noble_line += ", with an estate in [estate_name]"
+				standing += "[noble_line]."
+				if(faction?.examine_text)
+					standing += faction.examine_line(TRUE, user == src)
+			else if(faction)
+				standing += faction.examine_line(is_political_noble(src), user == src)
+
+		if(length(standing))
+			. += span_smallnotice(jointext(standing, " "))
 
 		if(HAS_TRAIT(src, TRAIT_RESIDENT))
 			. += span_notice("A chartered resident of Azuria.")
 
 		if(HAS_TRAIT(src, TRAIT_AGENT_MERCHANT))
 			. += span_notice("An agent of the Azurian Trading Company.")
+
+		if(HAS_TRAIT_FROM(src, TRAIT_BADTRAINER, REF(user)))
+			. += span_nicegreen("This is my protégé.")
+		else if(HAS_TRAIT_FROM(user, TRAIT_BADTRAINER, REF(src)))
+			. += span_nicegreen("This is my mentor.")
 
 		// only bath-house workers and other bath-house agents can recognize bath-house agents
 		if(HAS_TRAIT(src, TRAIT_AGENT_BATHHOUSE) && ishuman(user))
@@ -906,7 +940,8 @@
 			. += span_greentext("[m1] wearing a castifico collar with markings belonging to [collar_faction]!")
 
 		. += deadite_examine()
-		. += get_ssd_examine_text(m3)
+		if(ssd_examine_text)
+			. += ssd_examine_text
 
 		var/datum/antagonist/vampire/vamp_inspect_vlord = src.mind?.has_antag_datum(/datum/antagonist/vampire/lord)
 		if(vamp_inspect_vlord && (!SEND_SIGNAL(src, COMSIG_DISGUISE_STATUS)))
@@ -917,11 +952,6 @@
 				var/mob/living/carbon/human/viewer = user
 				if((viewer.job in GLOB.garrison_positions) || (viewer.job in GLOB.retinue_positions) || (viewer.job in GLOB.courtier_positions) || (viewer.job in GLOB.noble_positions))
 					. += span_smallred("Destitute..")
-
-		if((HAS_TRAIT(user, TRAIT_BLACKOAK) && !(src.dna.species.name == "Elf" || src.dna.species.name == "Dark Elf" || src.dna.species.name == "Half-Elf")))
-			. += span_phobia("An invader...")
-
-		. += blackoak_examine(user)
 
 		if(length(GLOB.tennite_schisms))
 			var/datum/tennite_schism/S = GLOB.tennite_schisms[1]
@@ -935,7 +965,12 @@
 
 		if(ishuman(user))
 			var/mob/living/carbon/human/H = user
-			if(H.marriedto == name)
+			var/family_relation
+			if(H != src)
+				family_relation = ducal_family_relationship(ducal_family_role(H), ducal_family_role(src), GLOB.ducal_heir_relationship, pronouns)
+				if(family_relation)
+					. += span_love(family_relation)
+			if(H.marriedto == name && !(family_relation in list("My husband.", "My wife.", "My spouse.")))
 				. += span_love("It's my spouse.")
 
 		if(HAS_TRAIT(user, TRAIT_JUSTICARSIGHT) && !HAS_TRAIT(src, TRAIT_DECEIVING_MEEKNESS))
@@ -998,6 +1033,9 @@
 							vice_desc.Add(cf.voyeur_descriptor)
 					if(length(vice_desc))
 						. += span_voyeurvice("[m1] [english_list(vice_desc)]...")
+
+			if(has_flaw(/datum/charflaw/sleepless) && HAS_TRAIT(user, TRAIT_INK_AFFINITY))
+				. += span_secradio("[m1] forsaken by the Dream, sleep escapes them entirely.")
 
 			if(HAS_TRAIT(user, TRAIT_EMPATH) && HAS_TRAIT(src, TRAIT_PERMAMUTE))
 				. += span_notice("[m3] no voice. [m1] mute!") // [they have] no voice [they are] mute.
@@ -1093,7 +1131,8 @@
 				heartbeat = "<a href='?src=[REF(src)];check_hb=1'>Listen to Heartbeat</a>"
 			medical_text = "[heartbeat ? "[heartbeat] | " : ""]<a href='?src=[REF(src)];inspect_limb=[checked_zone]'>Inspect [parse_zone(checked_zone)]</a>"
 
-	. += medical_text
+	if(medical_text)
+		. += medical_text
 
 	var/showassess = FALSE
 	if(ishuman(user))
@@ -1107,6 +1146,12 @@
 	if(length(rumour_cached) || length(noble_gossip_cached))
 		if(!obscure_name || (obscure_name && client?.prefs.masked_examine) || observer_privilege)
 			. += "<a href='?src=[REF(src)];task=view_rumours_gossip;'>Recall Rumours & Gossip</a>"
+
+	// Secrets
+	var/list/known_secrets = get_examine_secrets_for(user)
+	if(length(known_secrets))
+		if(!obscure_name || (obscure_name && client?.prefs.masked_examine) || observer_privilege)
+			. += "<a href='?src=[REF(src)];task=view_secrets;'>Recall Secrets</a>"
 
 /mob/living/proc/status_effect_examines(pronoun_replacement)
 	var/list/dat = list()
@@ -1136,7 +1181,7 @@
 		var/mob/living/living_examiner = examiner
 		if(HAS_TRAIT(examiner, TRAIT_DUSTRUNNER))
 			heretic_text += "Fellow runner. The dust moves."
-		else if(living_examiner?.patron?.type == /datum/patron/inhumen/matthios)
+		else if(isliving(examiner) && living_examiner.patron?.type == /datum/patron/inhumen/matthios)
 			heretic_text += "A Guild runner, by the look of them."
 		else if(examiner.job in GLOB.bathhouse_positions)
 			heretic_text += "One of the Guild's runners. I know the signs."
@@ -1173,6 +1218,10 @@
 		return
 	if(HAS_TRAIT(src, TRAIT_FREEMAN) && HAS_TRAIT(examiner, TRAIT_FREEMAN))
 		heretic_text += "⚖️"
+	if((HAS_TRAIT(src, TRAIT_FEYTOUCHED) || HAS_TRAIT(src, TRAIT_FEYBOUND)) && (HAS_TRAIT(examiner, TRAIT_ANCIENT_HAG) || HAS_TRAIT(examiner, TRAIT_FEYTOUCHED) || HAS_TRAIT(examiner, TRAIT_FEYBOUND)))
+		heretic_text += "🌿"
+	if(HAS_TRAIT(src, TRAIT_ANCIENT_HAG) && (HAS_TRAIT(examiner, TRAIT_ANCIENT_HAG) || HAS_TRAIT(examiner, TRAIT_FEYTOUCHED) || HAS_TRAIT(examiner, TRAIT_FEYBOUND)))
+		heretic_text += "🌳"
 
 	return heretic_text
 

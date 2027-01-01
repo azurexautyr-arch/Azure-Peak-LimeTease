@@ -243,8 +243,8 @@
 		pixel_y = 8
 /**
  * Closet preset for the duke ().
- * When opened for the first time by the ruler mob - spawns the blacksteel armor set.
- * Done to prevent nobles taking regency just to loot blacksteel
+ * When a duke enters the round, spawns their armor set.
+ * Done to prevent nobles taking regency just to loot the armor
 */
 /obj/structure/closet/crate/roguecloset/lord/duke_preset
 	desc = "Covered in strange runic symbols that seem to pulse with some sort of energy in the dark."
@@ -253,16 +253,16 @@
 
 /obj/structure/closet/crate/roguecloset/lord/duke_preset/Initialize(mapload)
 	. = ..()
-	RegisterSignal(SSdcs, COMSIG_TICKER_RULERMOB_SET, PROC_REF(spawn_blacksteel))
+	RegisterSignal(SSdcs, COMSIG_TICKER_RULERMOB_SET, PROC_REF(spawn_duke_armor))
 
 /obj/structure/closet/crate/roguecloset/lord/duke_preset/Destroy()
 	UnregisterSignal(SSdcs, COMSIG_TICKER_RULERMOB_SET)
 	return ..()
 
-/obj/structure/closet/crate/roguecloset/lord/duke_preset/proc/spawn_blacksteel(mob/living/user)
+/obj/structure/closet/crate/roguecloset/lord/duke_preset/proc/spawn_duke_armor(mob/living/user)
 	if(has_spawned_gear)
 		return
-
+	open(silent = TRUE)
 	new /obj/item/rogueweapon/sword/long/judgement(get_turf(src))
 	new /obj/item/clothing/head/roguetown/helmet/heavy/frogmouth(get_turf(src))
 	new /obj/item/clothing/neck/roguetown/gorget/steel(get_turf(src))
@@ -273,7 +273,7 @@
 	new /obj/item/clothing/under/roguetown/platelegs(get_turf(src))
 	new /obj/item/clothing/shoes/roguetown/boots/armor(get_turf(src))
 	has_spawned_gear = TRUE
-	close()
+	close(silent = TRUE)
 
 /**
  * Coffins for grave robbers to indulge in.
@@ -403,3 +403,41 @@
 		)
 	var/I = pickweight(loot)
 	new I(src)
+
+/obj/structure/closet/crate/chest/wickertrunk
+	name = "wicker trunk"
+	desc = "Fibers interwoven to make a somewhat sturdy trunk."
+	base_icon_state = "wickertrunk"
+	icon_state = "wickertrunk"
+	open_sound = 'sound/items/book_open.ogg'
+	close_sound = 'sound/items/book_close.ogg'
+	sellprice = 0
+
+/obj/structure/closet/crate/chest/wickertrunk/blue
+	name = "decorated wicker trunk"
+	desc = "A somewhat sturdy wicker trunk covered in a linen throw rug, \
+		quaint."
+	base_icon_state = "bluewickertrunk"
+	icon_state = "bluewickertrunk"
+	open_sound = 'sound/items/book_open.ogg'
+	close_sound = 'sound/items/book_close.ogg'
+	sellprice = 0
+
+/obj/structure/closet/crate/chest/wickertrunk/red
+	name = "decorated wicker trunk"
+	desc = "A somewhat sturdy wicker trunk covered in a linen throw rug, \
+		quaint."
+	base_icon_state = "redwickertrunk"
+	icon_state = "redwickertrunk"
+	open_sound = 'sound/items/book_open.ogg'
+	close_sound = 'sound/items/book_close.ogg'
+	sellprice = 0
+
+/obj/structure/closet/crate/chest/shippingcrate
+	name = "shipping crate"
+	desc = "A sturdy wooden crate held together with bronze nails."
+	base_icon_state = "shippingcrate"
+	icon_state = "shippingcrate"
+	open_sound = 'sound/foley/doors/windowup.ogg'
+	close_sound = 'sound/foley/doors/shittyclose.ogg'
+	sellprice = 0

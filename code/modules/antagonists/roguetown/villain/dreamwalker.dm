@@ -89,32 +89,11 @@
 	body.AddComponent(/datum/component/dreamwalker_mark)
 	var/obj/item/ritechalk/chalk = new()
 	body.put_in_hands(chalk)
+	body.adjust_skillrank_up_to(/datum/skill/magic/holy, SKILL_LEVEL_NOVICE, TRUE) //we need this to be able to play our gameplay loop
 	to_chat(body, span_danger("I feel my connection to the arcyne and divine weaken as dream energies assert themselves..."))
 	REMOVE_TRAIT(body, TRAIT_ARCYNE, TRAIT_GENERIC)
 	body.devotion = null
-
-/datum/outfit/job/roguetown/dreamwalker/pre_equip(mob/living/carbon/human/H) //Equipment is located below
-	..()
-
-	H.adjust_skillrank(/datum/skill/magic/arcane, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/polearms, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/swimming, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/climbing, 3, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/athletics, 5, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/swords, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/combat/axes, 4, TRUE)
-	H.adjust_skillrank(/datum/skill/craft/crafting, 1, TRUE)
-	H.adjust_skillrank(/datum/skill/misc/medicine, 3, TRUE)
-	// Stats go
-	H.change_stat(STATKEY_STR, 3)
-	H.change_stat(STATKEY_CON, 2)
-	H.change_stat(STATKEY_WIL, 2)
-
-	if(H.mind)
-		H.mind.AddSpell(new /datum/action/cooldown/spell/blink)
-	H.ambushable = FALSE
-
+	disable_vessel(body)
 
 /obj/structure/portal_jaunt
 	name = "dream rift"
@@ -216,7 +195,15 @@
 
 	if(marked_target)
 		RegisterSignal(marked_target, COMSIG_LIVING_DEATH, PROC_REF(on_target_death))
-		to_chat(parent, span_notice("You begin focusing your dream energy on [marked_target]."))
+
+		var/mark_secret_link = ""
+		if(ishuman(parent) && ishuman(marked_target))
+			var/mob/living/carbon/human/dreamwalker = parent
+			var/mob/living/carbon/human/marked_human = marked_target
+			if(marked_human.get_secret_for(dreamwalker, "dreamwalker"))
+				mark_secret_link = " (<a href='?src=[REF(marked_human)];task=view_remote_secret;secret_type=dreamwalker'>Recall Secrets</a>)"
+
+		to_chat(parent, span_notice("You begin focusing your dream energy on [marked_target].") + mark_secret_link)
 
 		// Remove any existing summon spell
 		if(summon_spell && ishuman(parent))
@@ -329,10 +316,10 @@
 
 		// Show weapon selection menu
 		var/list/weapon_options = list(
-			"Dreamreaver Greataxe" = image(icon = 'icons/roguetown/weapons/axes64.dmi', icon_state = "dreamaxeactive"),
-			"Harmonious Spear" = image(icon = 'icons/roguetown/weapons/polearms64.dmi', icon_state = "dreamspearactive"),
-			"Oozing Sword" = image(icon = 'icons/roguetown/weapons/swords64.dmi', icon_state = "dreamswordactive"),
-			"Thunderous Trident" = image(icon = 'icons/roguetown/weapons/polearms64.dmi', icon_state = "dreamtriactive")
+			"Dreamreaver Greataxe" = image(icon = 'icons/roguetown/weapons/melee/axes64.dmi', icon_state = "dreamaxeactive"),
+			"Harmonious Spear" = image(icon = 'icons/roguetown/weapons/melee/polearms64.dmi', icon_state = "dreamspearactive"),
+			"Oozing Sword" = image(icon = 'icons/roguetown/weapons/melee/swords64.dmi', icon_state = "dreamswordactive"),
+			"Thunderous Trident" = image(icon = 'icons/roguetown/weapons/melee/polearms64.dmi', icon_state = "dreamtriactive")
 		)
 
 		var/choice = show_radial_menu(user, src, weapon_options, require_near = TRUE, tooltips = TRUE)

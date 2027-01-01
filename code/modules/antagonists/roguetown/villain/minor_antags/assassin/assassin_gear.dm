@@ -108,7 +108,22 @@
 	. += span_redinfo("If you are an assassin, you can break any dagger you own by MMB'ing it. Please consider using this is if you are about to ERP \
 	or similar. Thank you.")
 
+/datum/intent/peculate
+	name = "peculate"
+	hitsound = null
+	desc = span_cult("The skinthiefing. The soul-taking. ") + "Peculate a dead or bled-out opponent, their head intact, to claim them for the dagger. \
+	You will steal their form... assuming a mortal could easily assume their shape. " + span_info("Skinthiefing will not work on constructs, gnolls, or most NPCs.")
+	icon_state = "inpeculate"
+	attack_verb = list("steals", "peculates", "skinthiefs")
+	max_intent_damage = 0
 
+/datum/intent/peculate/examine(mob/user)
+	if(!HAS_TRAIT(user, TRAIT_ASSASSIN))
+	// todo: add more of these later
+		to_chat(user, "<span style='color:#3F5C6D'>The profane dagger</span> whispers, " + span_cult("<i>\"Hehe... hehehe...\"</i>"))
+		return
+	// call parent for assassins so they can actually see the desc
+	. = ..()
 
 /obj/item/rogueweapon/huntingknife/idagger/steel/profane/pickup(mob/living/M)
 	. = ..()
@@ -164,12 +179,12 @@
 	if(user.mmb_intent)
 		return ..()
 	to_chat(daggermaster, span_cult("I consider breaking my own dagger..."))
-	var/are_you_sure = input(daggermaster, "Are you sure you wish to shatter your own dagger?", "ARE YOU SURE?") as anything in list("Yes", "No")
+	var/are_you_sure = tgui_input_list(daggermaster, "Are you sure you wish to shatter your own dagger?", "ARE YOU SURE?", list("Yes", "No"))
 	if(are_you_sure == "Yes")
-		var/are_you_really_sure = input(daggermaster, "Are you REALLY SURE you wish to shatter your own dagger?", "GUESS WHO GOT HIS DAGGER...") as anything in list("Yes", "No")
+		var/are_you_really_sure = tgui_input_list(daggermaster, "Are you REALLY SURE you wish to shatter your own dagger?", "GUESS WHO GOT HIS DAGGER...", list("Yes", "No"))
 		if(are_you_really_sure == "Yes")
 			to_chat(user, "<span style='color:#3F5C6D'>The profane dagger</span> whispers, " + span_cult("<i>\"MASTER... NO!\"</i>"))
-			var/are_you_triple_sure = input(daggermaster, "Are you REALLY, REALLY SURE wish to shatter your own dagger?", "THINK, MASTER, THINK!") as anything in list("Yes", "No")
+			var/are_you_triple_sure = tgui_input_list(daggermaster, "Are you REALLY, REALLY SURE wish to shatter your own dagger?", "THINK, MASTER, THINK!", list("Yes", "No"))
 			if(are_you_triple_sure == "Yes")
 				playsound(daggermaster, 'sound/misc/adrenaline_rush.ogg', 20, FALSE, -4)
 				daggermaster.visible_message(span_warning("[daggermaster] begins to break their own cursed dagger..."), span_artery("THIS IS ONENESS..."))
@@ -341,6 +356,8 @@
 	if(!user.Adjacent(target))
 		to_chat(user, span_warning("I must be adjacent to my target!"))
 		return FALSE
+	if(HAS_TRAIT(target, TRAIT_ANCIENT_HAG))
+		to_chat(user, span_warning("What... ARE they? I cannot steal this form...?"))
 	return TRUE
 
 /// This proc checks if the user & target both have heads. Returns TRUE if both do. Returns FALSE if either is missing. Handles cases w/ a to_chat.

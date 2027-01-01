@@ -22,6 +22,10 @@
 	desc = "Allows one to conduct the rituals of their patron."
 	points = 30
 
+/datum/hag_boon/trait/ritualist/apply_boon_effect(mob/living/L)
+	. = ..()
+	L.adjust_skillrank_up_to(/datum/skill/magic/holy, SKILL_LEVEL_NOVICE, TRUE)
+
 /datum/hag_boon/trait/webwalk
 	name = "Trait - Webwalk"
 	trait_to_apply = TRAIT_WEBWALK
@@ -40,11 +44,21 @@
 	desc = "Grants unearthly beauty."
 	points = 5
 
+/datum/hag_boon/trait/beautiful/apply_boon_effect(mob/living/L) // these traits are all mutually exclusive
+	. = ..()
+	REMOVE_TRAIT(L, TRAIT_DISFIGURED, null)
+	REMOVE_TRAIT(L, TRAIT_BEAUTIFUL_UNCANNY, null)
+
 /datum/hag_boon/trait/beautiful_uncanny
 	name = "Trait - Angelic beauty"
 	trait_to_apply = TRAIT_BEAUTIFUL_UNCANNY
 	desc = "Causes the bearer to randomly appear either beautiful or repulsive."
 	points = 25
+
+/datum/hag_boon/trait/beautiful_uncanny/apply_boon_effect(mob/living/L) // these traits are all mutually exclusive
+	. = ..()
+	REMOVE_TRAIT(L, TRAIT_DISFIGURED, null)
+	REMOVE_TRAIT(L, TRAIT_BEAUTIFUL, null)
 
 /datum/hag_boon/trait/leaper
 	name = "Trait - Leaper"

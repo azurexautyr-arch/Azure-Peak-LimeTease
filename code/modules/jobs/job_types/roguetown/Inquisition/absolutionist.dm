@@ -1,5 +1,6 @@
 /datum/job/roguetown/absolver
 	title = "Absolver"
+	political_faction = POLITICAL_FACTION_BENEDICTUS
 	flag = ABSOLVER
 	department_flag = INQUISITION
 	faction = "Station"
@@ -14,10 +15,11 @@
 	min_pq = 3
 	max_pq = null
 	round_contrib_points = 2
+	quest_claim_barred = TRUE // You're a pacifist
 	wanderer_examine = FALSE
 	advjob_examine = FALSE
 	give_bank_account = 15
-	vice_restrictions = list(/datum/charflaw/silverweakness, /datum/charflaw/wanted)
+	vice_restrictions = list(/datum/charflaw/silverweakness, /datum/charflaw/wanted, /datum/charflaw/hemophage)
 
 	job_traits = list(
 		TRAIT_NOPAINSTUN,

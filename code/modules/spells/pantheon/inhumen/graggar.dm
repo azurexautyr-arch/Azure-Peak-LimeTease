@@ -65,6 +65,14 @@
 		user.apply_status_effect(/datum/status_effect/buff/unholy_rage)
 	return TRUE
 
+/datum/action/cooldown/spell/graggar/rush/gnoll
+	desc = "Undergo an adrenaline rush to restore stamina and become tougher to kill."
+	primary_resource_type = SPELL_COST_NONE
+	primary_resource_cost = 0
+	secondary_resource_type = SPELL_COST_NONE
+	secondary_resource_cost = 0
+	required_items = null
+
 /datum/status_effect/buff/unholy_rage
 	id = "unholy_rage"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/unholy_rage
@@ -220,7 +228,7 @@
 	primary_resource_cost = SPELLCOST_MIRACLE
 
 	secondary_resource_type = SPELL_COST_STAMINA
-	primary_resource_cost = SPELLCOST_MINOR_PROJECTILE
+	secondary_resource_cost = SPELLCOST_MINOR_PROJECTILE
 	invocation_type = INVOCATION_SHOUT
 	invocations = list("Be wrangled by gore!")
 
@@ -267,8 +275,6 @@
 	if(!iscarbon(target))
 		return
 	if(out_of_effective_range())
-		return
-	if(blocked >= 100)
 		return
 	if(target)
 		ensnare(target)
@@ -493,6 +499,6 @@
 	owner.OffBalance(3 SECONDS)
 	owner.remove_filter(BLOODRAGE_FILTER)
 	owner.emote("breathgasp", forced = TRUE)
-	owner.Slowdown(3)
+	owner.apply_slowdown(3 SECONDS)
 
 #undef BLOODRAGE_FILTER

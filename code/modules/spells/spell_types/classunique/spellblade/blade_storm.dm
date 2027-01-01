@@ -2,8 +2,8 @@
 	source_aspect = /datum/magic_aspect/pseudo/spellblade
 	name = "Blade Storm"
 	desc = "Mark a patch of ground within reach - a shadow of yourself coalesces there. Then, a mote later, you emerge in a storm of slashes, focusing on whomever is at its center and sweep around them.\
-		Requires 7 Momentum: 4 strikes at 30 damage each. \
-		Overcharged at 10 Momentum: 6 strikes at 30 damage each."
+		Requires 7 Momentum: 4 strikes at 30 damage each on the center, 3 on everyone around it. \
+		Overcharged at 10 Momentum: 11 strikes on the center, 5 on everyone around it."
 	button_icon = 'icons/mob/actions/classuniquespells/spellblade.dmi'
 	button_icon_state = "blade_storm"
 	sound = 'sound/magic/blink.ogg'
@@ -47,6 +47,9 @@
 	var/cached_aoe_cuts = 3
 	var/cached_p_cuts = 4
 	var/cached_locked_zone = BODY_ZONE_CHEST
+
+/datum/action/cooldown/spell/blade_storm/momentum_empower_threshold()
+	return empowered_momentum
 
 /datum/action/cooldown/spell/blade_storm/can_cast_spell(feedback = TRUE)
 	. = ..()
@@ -174,6 +177,13 @@
 		var/obj/effect/temp_visual/blade_cut/V = new(center)
 		V.dir = get_dir(user, victim)
 
+/datum/action/cooldown/spell/blade_storm/get_impact_turfs(atom/center)
+	var/turf/T = get_turf(center)
+	if(!T)
+		return list()
+	. = list(T) + get_hollow_ring(T)
+	. -= get_turf(owner)
+
 /datum/action/cooldown/spell/blade_storm/proc/get_hollow_ring(turf/center)
 	var/list/ring = list()
 	for(var/dx in -1 to 1)
@@ -181,11 +191,12 @@
 			if(dx == 0 && dy == 0)
 				continue
 			var/turf/T = locate(center.x + dx, center.y + dy, center.z)
-			if(T)
+			if(T && !T.GetComponent(/datum/component/active_evade))
 				ring += T
 	return ring
 
 /obj/effect/temp_visual/telegraph/blade_storm
+	light_color = GLOW_COLOR_METAL
 	light_outer_range = 1
 	duration = 8
 
